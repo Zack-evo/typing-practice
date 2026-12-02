@@ -99,15 +99,55 @@ its own arrangement.
 
 ```sh
 gre-issue-practice              # draw a random topic
-gre-issue-practice 116          # draw a specific topic
-gre-issue-practice -l           # list every topic
+gre-issue-practice 116          # draw a specific topic by flag
+gre-issue-practice -l           # list every topic (F=for A=against B=balanced)
+gre-issue-practice -c           # check every paragraph fits one 18 pt screen
+gre-issue-practice -s           # how many topics have for/against pairs
+gre-issue-practice -r           # rebuild this user's practice report
+gre-issue-practice 000          # the demo: two paragraphs, straight into typing
+gre-issue-practice -h           # show help
 gre-issue-practice -u alice     # keep a separate deck and report
-gre-issue-practice 000          # two-paragraph demo, straight into typing
-gre-issue-practice -h           # everything else
 
 digest-practice                 # draw an article
+digest-practice 2604u01         # draw a specific article
 eslpod-practice 0019            # draw episode 19
 ```
+
+### What it looks like
+
+Drawing a topic prints the statement, the instruction and the stance menu:
+
+![A drawn topic: statement, instruction, note, and the stance menu](images/preview.png)
+
+Pressing a number previews that stance; Enter starts typing whatever is loaded,
+at the larger typing font:
+
+![The typing screen at 18 pt, with the first words already typed](images/typing.png)
+
+The full flag list, as `-h` prints it:
+
+![Output of gre-issue-practice -h](images/help.png)
+
+### The interactive menu
+
+```
+Which essay?  [1] for   [2] against   [3] balanced   Enter: start typing   (loaded: for)
+```
+
+```
+1  preview the FOR essay        (commits to the statement)
+2  preview the AGAINST essay    (commits against it)
+3  preview the BALANCED essay   (concedes both, lands qualified)
+```
+
+Previewing writes that essay to the typing cache, so you can read one, then the
+other, then decide. Enter at any point starts typing whatever is loaded. Only
+the stances that exist for that topic are offered, so some topics show three
+choices and some fewer.
+
+The `000` demo skips the statement, the instruction and the menu entirely and
+drops straight into a two-paragraph typing test. It is recorded under the
+`demo` account, so it never counts toward your coverage.
 
 Or call the engines directly, which is what the launchers do:
 
