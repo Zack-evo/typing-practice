@@ -56,6 +56,16 @@ done
 arg="${rest[0]:-}"
 
 
+# The engine wraps the statement and instruction to the terminal width, but the
+# draw below runs inside $(...), so the engine's stdout is a pipe and it cannot
+# measure the terminal itself. Export the width the shell believes before
+# drawing. Without this, output always wraps at the 80-column fallback.
+if [ -t 1 ]; then
+  cols=$(tput cols 2>/dev/null || echo 80)
+  case "$cols" in ''|*[!0-9]*) cols=80 ;; esac
+  export COLUMNS="$cols"
+fi
+
 case "$arg" in
   -l|--list|list)   python3 "$py" "${user_args[@]}" list; exit 0 ;;
   -c|--check|check) python3 "$py" "${user_args[@]}" check; exit $? ;;

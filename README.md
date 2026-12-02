@@ -169,6 +169,20 @@ If you clone this repository, you get the code and the two GRE databases. To
 use the English Digest or ESL Podcast engines you must supply your own source
 PDFs and run `build`; the resulting files remain yours and are never committed.
 
+## Terminal width
+
+The GRE engine wraps the statement and the instruction to the width of your
+terminal, with an indented continuation, so a 357-character instruction reads as
+a paragraph rather than running off the edge or breaking mid-word. The launcher
+exports `COLUMNS` before drawing, because the draw happens inside `$(...)` and
+the engine cannot measure a pipe.
+
+If you parse the output with a script and want the stored text untouched:
+
+```sh
+GRE_RAW=1 gre-issue-practice 116
+```
+
 ## Known issues
 
 - The launchers assume `bat`, `tt`, and (optionally) `kitty`. Outside kitty the
@@ -176,3 +190,6 @@ PDFs and run `build`; the resulting files remain yours and are never committed.
 - `digest_typing.py` and `eslpod_typing.py` scrape text with regular
   expressions tuned to the current PDF layout. A change in the publishers'
   formatting can silently drop articles; `build` reports how many it skipped.
+- `digest-practice` and `eslpod-practice` do not pass a width to `tt`, so their
+  typing line length follows `tt`'s default rather than the terminal. The GRE
+  launcher computes one from `tput cols`; the other two should do the same.

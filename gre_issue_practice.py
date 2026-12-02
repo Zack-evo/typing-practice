@@ -30,6 +30,7 @@ import json
 import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 import textwrap
@@ -155,6 +156,58 @@ def sanitize(text: str) -> str:
 def paragraph_lines(para: str, cols: int = WRAP_COLS) -> int:
     """Number of screen lines a paragraph occupies when wrapped at `cols`."""
     return len(textwrap.wrap(" ".join(para.split()), width=cols))
+
+
+# --------------------------------------------------------------------------
+# terminal output
+# --------------------------------------------------------------------------
+
+def term_width(default: int = 80) -> int:
+    """Usable terminal width.
+
+    $COLUMNS comes first because the launcher captures this program's output
+    with command substitution and prints it afterwards, so stdout is a pipe by
+    the time wrapping happens and the tty size is not available. Falling back
+    to shutil covers running the engine directly from a shell.
+    """
+    for source in (os.environ.get("COLUMNS"), None):
+        if source is None:
+            try:
+                source = shutil.get_terminal_size().columns
+            except OSError:
+                source = default
+        try:
+            width = int(source)
+        except (TypeError, ValueError):
+            continue
+        if width > 0:
+            return max(20, width)
+    return default
+
+
+def emit(text: str, indent: str = "  ") -> None:
+    """Print text wrapped to the terminal, keeping paragraph breaks.
+
+    Kitty does wrap by default, but it breaks at the window edge with no
+    indent, so a wrapped instruction reads like a new line of input. Wrapping
+    here with a hanging indent makes the shape of the paragraph visible.
+
+    Source strings are rejoined before wrapping: the instruction is stored as
+    one 357-character line, and the statement's own line breaks came from the
+    ETS PDF layout rather than from any meaning.
+
+    GRE_RAW=1 prints the stored text untouched, for scripts that parse output.
+    """
+    if os.environ.get("GRE_RAW"):
+        print(text)
+        return
+    width = term_width()
+    for block in re.split(r"\n\s*\n", text.strip()):
+        paragraph = " ".join(block.split())
+        if not paragraph:
+            continue
+        print(textwrap.fill(paragraph, width=width,
+                            initial_indent=indent, subsequent_indent=indent))
 
 
 # --------------------------------------------------------------------------
@@ -373,14 +426,21 @@ def pick_default(avail: list[str], state: dict) -> str:
 
 def show(e: dict, stance: str, remaining: str | None = None) -> None:
     print()
-    print(f"GRE Issue #{e['flag']}  [{e.get('type', '')}]  ({stance})")
+    head = f"GRE Issue #{e['flag']}  [{e.get('type', '')}]  ({stance})"
+    if len(head) <= term_width():
+        print(head)
+    else:
+        # A narrow pane cannot hold the topic number and type tag on one line.
+        print(f"GRE Issue #{e['flag']}  ({stance})")
+        if e.get("type"):
+            print(f"  [{e['type']}]")
     print()
-    print(e["statement"])
+    emit(e["statement"])
     print()
-    print(e["instruction"])
+    emit(e["instruction"])
     if e.get("note"):
         print()
-        print(f"Note ({stance}): {e['note']}")
+        emit(f"Note ({stance}): {e['note']}")
     if remaining is not None:
         print()
         print(remaining)
@@ -764,8 +824,29 @@ def cmd_next(flag: str | None = None, with_menu: bool = False,
 
 def _print_menu(avail: list[str], loaded: str) -> None:
     parts = [f"[{i}] {st}" for i, st in enumerate(avail, 1)]
-    print("Which essay?  " + "   ".join(parts) +
-          f"   Enter: start typing   (loaded: {loaded})")
+    line = ("Which essay?  " + "   ".join(parts) +
+            f"   Enter: start typing   (loaded: {loaded})")
+    width = term_width()
+    if len(line) <= width:
+        print(line)
+        return
+    # The menu is deliberately one line, but it is 88 characters wide with three
+    # stances and wraps mid-word at the edge of a narrow pane. Break it at the
+    # separators it already has instead, so the choices stay aligned.
+    choices = "   " + "   ".join(parts)
+    hint = f"   Enter: start typing   (loaded: {loaded})"
+    print("Which essay?")
+    if len(choices) <= width:
+        print(choices)
+    else:
+        # Three stances will not fit side by side in a very narrow pane.
+        for part in parts:
+            print(f"  {part}")
+    # Very narrow panes cannot fit the hint even alone; shorten it there.
+    if len(hint) <= width:
+        print(hint)
+    else:
+        print(f"   Enter  (loaded: {loaded})")
 
 
 def cmd_menu() -> int:
