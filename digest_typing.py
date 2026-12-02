@@ -21,16 +21,16 @@ from html import unescape
 from pathlib import Path
 from statistics import median
 
-# Paths are resolved from this file's location rather than hardcoded, so the
-# project can move without breaking. Databases live in data/ beside the code;
-# per-run state and the typing cache stay in zsh_refer, where the shell
-# wrappers and aliases read them.
-CODE_DIR = Path(__file__).resolve().parent
-DATA_DIR = CODE_DIR / "data"
-SRC_DIR = Path("/home/zack/Documents/03 English All/English Digest")
+# Paths come from paths.py: databases sit beside the clone, state and caches
+# follow the XDG spec, and local_config.py can pin any of them per machine.
+import paths
+
+APP = "digest-practice"
+SRC_ENV = "DIGEST_SRC"
+DATA_DIR = paths.data_dir(APP)
 DB_PATH = DATA_DIR / "english_digest_articles.jsonl"
-STATE_PATH = Path("/home/zack/Documents/zsh_refer/.digest_typing_state.json")
-CACHE_PATH = Path("/home/zack/Documents/zsh_refer/typetest.txt")
+STATE_PATH = paths.ensure(paths.state_dir(APP) / ".digest_typing_state.json")
+CACHE_PATH = paths.ensure(paths.cache_dir(APP) / "typetest.txt")
 
 # --- regexes tuned to the study-guide layout ---------------------------------
 
@@ -368,7 +368,8 @@ def make_flag(stem: str) -> str:
 
 
 def cmd_build() -> int:
-    pdfs = sorted(SRC_DIR.glob("*.pdf"))
+    src = paths.source_dir(SRC_ENV, SRC_ENV, "the English Digest PDFs")
+    pdfs = sorted(src.glob("*.pdf"))
     articles: list[dict] = []
     skipped: list[str] = []
     errors: list[str] = []
@@ -531,6 +532,11 @@ def main() -> int:
         return cmd_list()
     if cmd == "next":
         return cmd_next(args[1] if len(args) > 1 else None)
+    if cmd in ("cache-path", "paths"):
+        # The launcher asks for this instead of hardcoding a directory, so a
+        # clone in any location works.
+        print(CACHE_PATH)
+        return 0
     print(HELP)
     return 2
 

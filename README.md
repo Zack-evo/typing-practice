@@ -2,13 +2,30 @@
 
 Three small Python scripts that turn reading material into typing practice. Each
 draws a passage, writes it to a cache file, and prints its title; you then type
-it with `tt` and log the result.
+it with a terminal typing tutor and log the result.
 
 | Script | Draws from | Flag |
 |---|---|---|
-| `gre_issue_practice.py` | ETS "Analyze an Issue" pool — 159 topics, 478 essays | 3-digit topic number, `000` is a demo |
+| `gre_issue_practice.py` | ETS "Analyze an Issue" pool — 159 topics, 477 model essays | 3-digit topic number, `000` is a demo |
 | `digest_typing.py` | English Digest PDFs — 134 articles | source filename stem |
 | `eslpod_typing.py` | ESL Podcast Learning Guides — 1,077 episodes | 4-digit episode number |
+
+Only the GRE tool works straight from a clone: its databases ship with the
+repository. The other two extract text from publications you supply, so you
+build their databases yourself — see [Building the databases](#building-the-databases).
+
+## Install
+
+```sh
+git clone https://github.com/Zack-evo/typing-practice.git
+cd typing-practice
+./install.sh
+```
+
+`install.sh` symlinks the three launchers into `~/.local/bin`, which is usually
+already on `PATH`. Nothing is copied: editing the file in the repository is what
+you are editing, and git keeps tracking it. Pass a directory as the first
+argument to link somewhere else.
 
 ## Layout
 
@@ -17,93 +34,121 @@ typing-practice/
   gre_issue_practice.py   the three engines
   digest_typing.py
   eslpod_typing.py
-  bin/                    launchers, symlinked onto PATH
+  paths.py                portable path resolution
+  local_config.py         optional, git-ignored, per machine
+  bin/                    launchers, linked onto PATH by install.sh
     gre-issue-practice
     digest-practice
     eslpod-practice
-  data/                   databases, ignored by git
-    gre_issue_pool.jsonl
-    gre_issue_essays.jsonl
-    english_digest_articles.jsonl
-    eslpod_articles.jsonl
+  data/                   databases
+    gre_issue_pool.jsonl      published
+    gre_issue_essays.jsonl    published (CC BY 4.0)
+    english_digest_articles.jsonl   local only, built from your PDFs
+    eslpod_articles.jsonl           local only, built from your PDFs
 ```
 
-The launchers in `bin/` are the canonical copies and are tracked. They are
-symlinked into `~/.local/bin`, which is on `PATH`:
+## Where files live
 
-```sh
-ln -sfn ~/Projects/typing-practice/bin/gre-issue-practice ~/.local/bin/gre-issue-practice
-ln -sfn ~/Projects/typing-practice/bin/digest-practice    ~/.local/bin/digest-practice
-ln -sfn ~/Projects/typing-practice/bin/eslpod-practice    ~/.local/bin/eslpod-practice
+Nothing is hardcoded to a home directory, so the repository can be cloned
+anywhere. `paths.py` resolves three directories:
+
+| | order of preference |
+|---|---|
+| data | `local_config.py`, then `$<APP>_DATA`, then the clone's `data/`, then `$XDG_DATA_HOME/<app>` |
+| state | `local_config.py`, then `$XDG_STATE_HOME/<app>` (default `~/.local/state/<app>`) |
+| cache | `local_config.py`, then `$XDG_CACHE_HOME/<app>` (default `~/.cache/<app>`) |
+
+`<app>` is the command name (`gre-issue-practice`, `digest-practice`,
+`eslpod-practice`), so the three keep separate state.
+
+State and caches are disposable: deleting them costs you the deck queue and the
+scratch file, nothing else. Reports for the GRE tool go under the data
+directory, in `<app>/reports/<user>/`.
+
+To pin any of these on one machine without touching tracked code, create
+`local_config.py` beside `paths.py`:
+
+```python
+STATE_DIR = "/some/where/state"
+CACHE_DIR = "/some/where/cache"
+REPORT_DIR = "/some/where/reports"
+GRE_PDF = "/path/to/issue-pool.pdf"
+DIGEST_SRC = "/path/to/English Digest"
+ESLPOD_SRC = "/path/to/ESL Podcast Learning Guide"
 ```
 
-Each launcher resolves its own location with `readlink -f`, so the repository
-can be moved and the symlinks will still work — a symlink is followed before
-the engine path is computed.
-
-## Code here, data here, state there
-
-Scripts and launchers live in this repository, and so do the databases — in
-`data/`, ignored by git because they are rebuilt from the source PDFs.
-
-The engines compute `DATA_DIR` from their own file location, so nothing is
-hardcoded to a home directory and the whole project is relocatable.
-
-Per-user deck state and typing caches stay in `~/Documents/zsh_refer/`, because
-the shell aliases read them there and they are runtime artifacts rather than
-content:
-
-- `.gre_issue_state.<user>.json`, `.gre_issue_session.<user>.json`
-- `.digest_typing_state.json`, `.eslpod_typing_state.json`
-- `typetest_gre.txt`, `typetest.txt`, `typetest_eslpod.txt`
-- `tt_history.csv`, `usmap.txt` (read by aliases in `~/.zshrc`)
-
-If you move those, edit the `STATE_PATH` / `CACHE_PATH` constants at the top of
-the engines and the cache paths in `bin/`.
+It is git-ignored, so the published code stays portable while your machine keeps
+its own arrangement.
 
 ## Usage
 
 ```sh
-python3 gre_issue_practice.py help      # subcommands and flags
-python3 gre_issue_practice.py           # draw a random topic
-python3 gre_issue_practice.py 116       # draw a specific topic
-python3 gre_issue_practice.py -l        # list every topic
-python3 gre_issue_practice.py -r        # rebuild this user's report
+gre-issue-practice              # draw a random topic
+gre-issue-practice 116          # draw a specific topic
+gre-issue-practice -l           # list every topic
+gre-issue-practice -u alice     # keep a separate deck and report
+gre-issue-practice 000          # two-paragraph demo, straight into typing
+gre-issue-practice -h           # everything else
 
-python3 digest_typing.py -l             # list articles
-python3 eslpod_typing.py 0019           # draw episode 19
+digest-practice                 # draw an article
+eslpod-practice 0019            # draw episode 19
 ```
 
-Or through the launchers, which also set the typing font and pipe the drawn
-passage into `tt`:
+Or call the engines directly, which is what the launchers do:
 
 ```sh
-gre-issue-practice 116
-digest-practice
-eslpod-practice 0019
+python3 gre_issue_practice.py help
+python3 digest_typing.py -l
+python3 eslpod_typing.py cache-path    # where the draw writes its text
 ```
 
-Each script also takes a `build` subcommand that rebuilds its database from the
-source PDFs. That needs `pdftotext` (poppler-utils). Normal use does not — it
-reads the existing `.jsonl`.
+The GRE launcher shows a stance menu after drawing: preview the for, against or
+balanced essay, then press Enter to type whichever is loaded.
 
-### Per-user decks
+## Building the databases
 
-`gre_issue_practice.py` accepts `-u NAME` / `--user NAME` (or `GRE_USER`) to
-keep a separate queue and report per person. Without it the login name is used,
-so single-user behaviour is unchanged. State files are named
-`.gre_issue_state.<user>.json` beside the data.
+`build` re-parses the source PDFs. It needs `pdftotext` from poppler-utils.
 
-`000` is a built-in two-paragraph demonstration that skips the statement and
-the stance menu and drops straight into typing.
+```sh
+python3 gre_issue_practice.py build     # pools + topics from the ETS PDF
+python3 digest_typing.py build         # from your English Digest PDFs
+python3 eslpod_typing.py build         # from your Learning Guide PDFs
+```
+
+The digest and eslpod engines need to know where your PDFs are, since they
+cannot be shipped:
+
+```sh
+DIGEST_SRC="/path/to/English Digest" python3 digest_typing.py build
+ESLPOD_SRC="/path/to/ESL Podcast Learning Guide" python3 eslpod_typing.py build
+```
+
+or set `DIGEST_SRC` / `ESLPOD_SRC` in `local_config.py`. Without one you get a
+message naming the variable rather than a stack trace.
 
 ## Dependencies
 
 - `python3` — standard library only, no third-party packages
 - `pdftotext` — only for `build`
-- `tt` — the typing tutor itself, invoked outside these scripts
+- a terminal typing tutor (`tt` / ttyper), invoked by the launchers
+- `bat` and `kitty` — used by the launchers for display and font size
 
-## Related documents
+## Data and licensing
 
-Notes for each tool, including the alias setup and history format, live in the
-Obsidian vault under `Linux/My shell script/`.
+- **Code** — MIT, see [LICENSE](LICENSE).
+- **`data/gre_issue_essays.jsonl`** — 477 model essays written for this
+  project, licensed CC BY 4.0. See [LICENSE-ESSAYS](LICENSE-ESSAYS).
+- **`data/gre_issue_pool.jsonl`** — the 159 topic statements from ETS's
+  publicly published issue pool. See [NOTICE](NOTICE) for attribution and the
+  statement that ETS does not endorse this project.
+- **Article and episode text** — extracted from English Digest and the ESL
+  Podcast Learning Guides, which are commercial publications. Those databases
+  are **not** distributed here; build them locally from your own copies.
+
+## Known issues
+
+- The launchers assume `bat`, `tt`, and (optionally) `kitty`. Outside kitty the
+  font-size calls are silently skipped, which is intended.
+- `digest_typing.py` and `eslpod_typing.py` scrape text with regular
+  expressions tuned to the current PDF layout. A change in the publishers'
+  formatting can silently drop articles; `build` reports how many it skipped.

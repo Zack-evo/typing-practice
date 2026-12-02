@@ -1,0 +1,42 @@
+Third-party notice
+==================
+
+ETS Issue Topic Pool
+--------------------
+
+data/gre_issue_pool.jsonl contains the 159 topic statements of the GRE
+"Analyze an Issue" task, reproduced from ETS's publicly published practice
+pool:
+
+  https://www.ets.org/pdfs/gre/issue-pool.pdf
+
+GRE and the GRE General Test are registered trademarks of Educational Testing
+Service (ETS). ETS does not endorse, sponsor, or review this project. The
+statements are reproduced unmodified for study and practice, in the same way
+that the pool itself is distributed free of charge for that purpose. No claim
+of ownership is made over them.
+
+The `--build` subcommand regenerates that file from the PDF rather than
+redistributing anything further. No copy of the PDF is included in this
+repository.
+
+If you are ETS and would prefer these statements not appear here, open an issue
+or write to the address on the repository profile and the file will be removed.
+
+Model essays
+------------
+
+The 477 essays in data/gre_issue_essays.jsonl were written for this project and
+are licensed CC BY 4.0; see LICENSE-ESSAYS. They are original work, not ETS
+sample responses, and carry no claim about what score an actual GRE reader
+would assign.
+
+Runtime dependencies
+--------------------
+
+This project calls, but does not bundle:
+
+  - ttyper (tt) -- MIT -- https://github.com/max-niederman/ttyper
+  - bat -- MIT or Apache-2.0 -- https://github.com/sharkdp/bat
+  - kitty -- GPL-3.0 -- https://github.com/kovidgoyal/kitty
+  - poppler-utils (pdftotext), used only by --build -- GPL-2.0

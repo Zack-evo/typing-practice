@@ -35,20 +35,21 @@ import sys
 import textwrap
 from pathlib import Path
 
-# Paths are resolved from this file's location rather than hardcoded, so the
-# project can move without breaking. Databases live in data/ beside the code;
-# per-user state, the typing cache and reports stay where the wrappers expect.
-CODE_DIR = Path(__file__).resolve().parent
-DATA_DIR = CODE_DIR / "data"
-PDF_PATH = Path("/home/zack/Documents/03 English All/GRE/issue-pool.pdf")
+# Paths come from paths.py: databases sit beside the clone, state, caches and
+# reports follow the XDG spec, and local_config.py can pin any per machine.
+import paths
+
+APP = "gre-issue-practice"
+DATA_DIR = paths.data_dir(APP)
 TOPICS_PATH = DATA_DIR / "gre_issue_pool.jsonl"
 ESSAYS_PATH = DATA_DIR / "gre_issue_essays.jsonl"
-CACHE_PATH = Path("/home/zack/Documents/zsh_refer/typetest_gre.txt")   # owner's typing buffer
+PDF_PATH = paths.optional_file("GRE_PDF", "GRE_PDF", DATA_DIR / "issue-pool.pdf")
+CACHE_PATH = paths.ensure(paths.cache_dir(APP) / "typetest_gre.txt")
 
 # Per-user state lives beside the shared data; the report lives with the GRE
 # material so it is easy to find next to the pool itself.
-STATE_DIR = Path("/home/zack/Documents/zsh_refer")
-REPORT_ROOT = Path("/home/zack/Documents/03 English All/GRE/issue-typing-report")
+STATE_DIR = paths.ensure_dir(paths.state_dir(APP))
+REPORT_ROOT = paths.report_dir(APP)
 
 # The account that owned the deck before per-user separation existed. Its old
 # state file is adopted on first run so the in-progress queue is not lost.
@@ -894,8 +895,8 @@ Usage:
 Each user gets a separate deck and a separate practice report. Without -u the
 login name is used, so a single-user run behaves as it always did.
 
-Reports live under:
-  /home/zack/Documents/03 English All/GRE/issue-typing-report/<user>/
+Reports live under the report directory, in a folder per user:
+  <reports>/<user>/
       report.md      summary: coverage, stance mix, what is left
       history.jsonl  one line per draw and per stance preview
 
@@ -984,6 +985,10 @@ def main() -> int:
                         with_prep=("--prep" in args))
     if cmd == "menu":
         return cmd_menu()
+    if cmd in ("cache-path", "paths"):
+        # The launcher asks for this instead of hardcoding a directory.
+        print(cache_path())
+        return 0
     if cmd == "preview":
         if len(args) < 2:
             print("preview needs a choice (1/2/3).", file=sys.stderr)

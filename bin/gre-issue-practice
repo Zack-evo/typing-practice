@@ -13,8 +13,8 @@ set -euo pipefail
 #   gre-issue-practice -u NAME ...    practise as NAME (also: --user NAME)
 #   gre-issue-practice -h             show help
 #
-# Each user gets a separate deck and a separate practice report under
-#   /home/zack/Documents/03 English All/GRE/issue-typing-report/<user>/
+# Each user gets a separate deck and a separate practice report, in a folder
+# per user under the report directory (see `-h`).
 # Without -u the login name is used, so single-user use is unchanged.
 #
 # After the topic is shown you get a menu: preview the for essay, the against
@@ -24,8 +24,9 @@ set -euo pipefail
 # can live anywhere and be linked onto PATH from ~/.local/bin.
 here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 py="$here/../gre_issue_practice.py"
-cache=/home/zack/Documents/zsh_refer/typetest_gre.txt
-owner_cache="$cache"
+# cache is set from the draw's @@PREP marker below; the engine is the authority
+# on where it lives, so nothing here hardcodes a directory.
+cache=""
 
 # -u/--user may appear anywhere, so pull it out before dispatching rather than
 # relying on $1. Everything else is passed through in order.
@@ -138,7 +139,7 @@ fi
 # grep -v matches nothing, returns 1, and `set -e` would kill the script before
 # typing starts. That is why `gre-issue-practice 000` exited instantly.
 printf '%s\n' "$draw_out" | grep -av '^@@PREP' || true
-[ -n "$cache" ] || cache=/home/zack/Documents/zsh_refer/typetest_gre.txt
+[ -n "$cache" ] || cache=$(python3 "$py" cache-path)
 [ "$kind" = "demo" ] || kind=practice
 
 # The demonstration (flag 000) has no statement, no instruction and no stance

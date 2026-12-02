@@ -1,21 +1,31 @@
-# This repository holds code and launchers only. Databases built from the
-# source PDFs live in data/ and are regenerable, so they are ignored. Per-user
-# state and the typing caches stay in ~/Documents/zsh_refer, where the wrappers
-# and shell aliases read them. The patterns below cover both.
+# Databases built from source PDFs.
+#
+# Two of the four are published: the ETS topic pool (see NOTICE) and the model
+# essays, which are original work under CC BY 4.0 (see LICENSE-ESSAYS). The
+# other two are article and episode text extracted from commercial
+# publications -- English Digest and the ESL Podcast Learning Guides -- so they
+# stay out of the repository. Run `build` locally, with your own copies of the
+# PDFs, to generate them.
 
-# Databases built from the source PDFs live here but are not tracked: they are
-# regenerable, and the GRE pool alone is under 80KB while the essays are 1.5MB.
-/data/
+data/english_digest_articles.jsonl
+data/eslpod_articles.jsonl
 
-*.jsonl
-.gre_issue_session*.json
-.gre_issue_state*.json
-.digest_typing_state.json
-.eslpod_typing_state.json
+# Machine-specific paths. See local_config.py -- without it, paths.py falls
+# back to the XDG directories.
+local_config.py
+
+# Runtime scratch that may land here if you override the cache location.
 typetest*.txt
-history.jsonl
+*.csv
+*.pdf
 
 # Python
 __pycache__/
 *.py[cod]
 *.pyo
+
+# Editors / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/

@@ -33,4 +33,4 @@ kitty @ set-font-size 18.0 2>/dev/null || true
 restore_font() { kitty @ set-font-size 0 2>/dev/null || true; }
 trap restore_font EXIT INT TERM
 
-bat /home/zack/Documents/zsh_refer/typetest_eslpod.txt | tt -notheme
+bat "$(python3 "$py" cache-path)" | tt -notheme
