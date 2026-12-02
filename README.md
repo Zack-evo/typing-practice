@@ -11,8 +11,23 @@ it with a terminal typing tutor and log the result.
 | `eslpod_typing.py` | ESL Podcast Learning Guides — 1,077 episodes | 4-digit episode number |
 
 Only the GRE tool works straight from a clone: its databases ship with the
-repository. The other two extract text from publications you supply, so you
-build their databases yourself — see [Building the databases](#building-the-databases).
+repository. The other two extract text from copyrighted publications that you
+supply yourself, so their databases are **deliberately not published** — build
+them locally from your own copies.
+
+> **Two databases are published, two are not.**
+>
+> | file | published? | why |
+> |---|---|---|
+> | `data/gre_issue_pool.jsonl` | yes | ETS's publicly published topic pool; attributed in [NOTICE](NOTICE) |
+> | `data/gre_issue_essays.jsonl` | yes | 477 essays written for this project, CC BY 4.0 |
+> | `data/english_digest_articles.jsonl` | **no** | article text from English Digest, a copyrighted commercial publication |
+> | `data/eslpod_articles.jsonl` | **no** | dialogue text from the ESL Podcast Learning Guides, a copyrighted commercial publication |
+>
+> The two excluded files are listed in `.gitignore`. Redistributing their
+> contents would infringe copyright, so they never enter this repository — not
+> in a commit, not in a release. Build them on your own machine; the engine
+> reads them from `data/` like any other file.
 
 ## Install
 
@@ -141,9 +156,18 @@ message naming the variable rather than a stack trace.
 - **`data/gre_issue_pool.jsonl`** — the 159 topic statements from ETS's
   publicly published issue pool. See [NOTICE](NOTICE) for attribution and the
   statement that ETS does not endorse this project.
-- **Article and episode text** — extracted from English Digest and the ESL
-  Podcast Learning Guides, which are commercial publications. Those databases
-  are **not** distributed here; build them locally from your own copies.
+- **`data/english_digest_articles.jsonl`** — **not published.** Contains
+  article text extracted from English Digest, which is a copyrighted
+  commercial publication. Including it here would be copyright infringement,
+  so the file is git-ignored by name and built only on the user's own machine
+  from PDFs they already own.
+- **`data/eslpod_articles.jsonl`** — **not published**, for the same reason:
+  the ESL Podcast Learning Guides are a copyrighted commercial publication.
+  Dialogue text extracted from them stays local.
+
+If you clone this repository, you get the code and the two GRE databases. To
+use the English Digest or ESL Podcast engines you must supply your own source
+PDFs and run `build`; the resulting files remain yours and are never committed.
 
 ## Known issues
 
