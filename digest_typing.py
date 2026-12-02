@@ -1,0 +1,532 @@
+#!/usr/bin/env python3
+"""English Digest typing-practice engine.
+
+Subcommands:
+    build   Extract the "2 The article" reading from every PDF and write the
+            JSONL database (run once, and again when you add new months).
+    next    Draw the next article from the prebuilt JSONL, write it to the
+            typing cache, and print the full title. No PDF work happens here.
+
+Paths are hardcoded below; edit them if you move things.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import re
+import subprocess
+import sys
+from html import unescape
+from pathlib import Path
+from statistics import median
+
+SRC_DIR = Path("/home/zack/Documents/03 English All/English Digest")
+DB_PATH = Path("/home/zack/Documents/zsh_refer/english_digest_articles.jsonl")
+STATE_PATH = Path("/home/zack/Documents/zsh_refer/.digest_typing_state.json")
+CACHE_PATH = Path("/home/zack/Documents/zsh_refer/typetest.txt")
+
+# --- regexes tuned to the study-guide layout ---------------------------------
+
+ARTICLE_START_RE = re.compile(r"^\s*2\s+The article\b\s*$")
+SECTION_END_RE = re.compile(
+    r"^\s*(3|4|5|6|7|8|9)\s+(Featured|Word list|Phrases|Grammar|Listening|Comprehension|Speaking)\b"
+)
+CREDITS_RE = re.compile(r"^\s*Credits and sources\b")
+KEY_POINT_RE = re.compile(r"^\s*The key point\b")
+PAGE_NUM_RE = re.compile(r"^\s*\d{1,2}\s*$")
+FIGURE_RE = re.compile(r"^\s*Figure\s+\d+\s*:")
+
+# Smart punctuation -> ASCII so it is actually typeable.
+PUNCT = str.maketrans(
+    {
+        "\u2018": "'",  # left single quote
+        "\u2019": "'",  # right single quote / apostrophe
+        "\u201c": '"',  # left double quote
+        "\u201d": '"',  # right double quote
+        "\u2014": "--",  # em dash
+        "\u2013": "-",  # en dash
+        "\u2026": "...",  # ellipsis
+        "\u00a0": " ",  # no-break space
+        "\u2002": " ",  # en space
+        "\u2003": " ",  # em space
+        "\u2009": " ",  # thin space
+        "\u00ad": "",  # soft hyphen
+        "\u200b": "",  # zero-width space
+    }
+)
+
+
+LINE_RE = re.compile(
+    r'<line\b[^>]*?yMin="([\d.]+)"[^>]*?yMax="([\d.]+)"[^>]*?>(.*?)</line>', re.S
+)
+WORD_RE = re.compile(
+    r'<word\b[^>]*?xMin="([\d.]+)"[^>]*?xMax="([\d.]+)"[^>]*?>(.*?)</word>', re.S
+)
+
+
+def pdf_bbox_lines(pdf: Path) -> list[tuple[int, float, str]]:
+    """Return (page_index, y_min, text) for every text line, in reading order."""
+    cp = subprocess.run(
+        ["pdftotext", "-enc", "UTF-8", "-bbox-layout", "-q", str(pdf), "-"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if cp.returncode != 0:
+        raise RuntimeError(cp.stderr.strip() or f"pdftotext failed: {pdf.name}")
+
+    lines: list[tuple[int, float, str]] = []
+    for page_idx, chunk in enumerate(re.split(r"<page\b", cp.stdout)[1:]):
+        for line_m in LINE_RE.finditer(chunk):
+            ymin = float(line_m.group(1))
+            parts: list[str] = []
+            prev_xmax: float | None = None
+            for wm in WORD_RE.finditer(line_m.group(3)):
+                xmin = float(wm.group(1))
+                xmax = float(wm.group(2))
+                text = unescape(wm.group(3))
+                # Adjacent glyphs (apostrophes, periods) have ~0pt gap; a real
+                # word space is several points wide.
+                if prev_xmax is not None and xmin - prev_xmax > 1.0:
+                    parts.append(" ")
+                parts.append(text)
+                prev_xmax = xmax
+            lines.append((page_idx, ymin, "".join(parts)))
+    return lines
+
+
+def reflow(lines: list[str]) -> str:
+    """Join wrapped lines into one flowing string, rejoining hyphenated splits."""
+    parts: list[str] = []
+    for ln in lines:
+        ln = ln.strip()
+        if not ln:
+            continue
+        if parts and parts[-1].endswith("-") and ln[:1].islower():
+            # mid-word split across a line break: "repro-" + "duce"
+            parts[-1] = parts[-1][:-1] + ln
+        else:
+            parts.append(ln)
+    return " ".join(parts)
+
+
+def first_sentence_of(text: str) -> str:
+    """The first sentence of the article (for the title preview)."""
+    m = re.search(r"[.!?](?:\s|$)", text)
+    if m:
+        return text[: m.end()].rstrip()
+    return text[:200].rstrip()
+
+
+# Longest paragraph (in chars) that still fits on one screen at the enlarged
+# typing font. ~75 chars/line x 20 lines at 18 pt, leaving room for tt's status
+# line.
+MAX_PARAGRAPH_CHARS = 1500
+
+
+# Contraction suffixes (and a few common contractions) that must stay joined
+# to the apostrophe: "it's", "don't", "you're", "o'clock", "'tis", etc.
+CONTRACTION_WORDS = {
+    "re", "ve", "ll", "d", "m", "s", "t",
+    "clock", "tis", "twas", "cause", "em", "nuff", "round", "til",
+}
+
+
+def fix_apostrophes(text: str) -> str:
+    """Repair apostrophe spacing introduced by PDF glyph boxes."""
+    # 1) remove stray space before a contraction suffix: "Griffin' s" -> "Griffin's"
+    text = re.sub(r"' (re|ve|ll|d|m|s|t)\b", r"'\1", text, flags=re.IGNORECASE)
+    # 2) collapse a duplicated suffix left by pdftotext glyph boxes:
+    #    "Taiwan' ss" -> "Taiwan's", "aren' tt" -> "aren't", "we' rere" -> "we're"
+    text = re.sub(
+        r"(\w+')\s+(ss|tt|dd|mm|rere|veve|llll)\b",
+        lambda m: m.group(1) + m.group(2)[: len(m.group(2)) // 2],
+        text,
+        flags=re.IGNORECASE,
+    )
+    # 3) insert missing space after a possessive/closing apostrophe:
+    #    "patients'suffering" -> "patients' suffering"
+    def repl(m: re.Match) -> str:
+        rest = m.group(2)
+        return m.group(1) + ("" if rest.lower() in CONTRACTION_WORDS else " ") + rest
+    text = re.sub(r"(\w')([A-Za-z]+)", repl, text)
+    return text
+
+
+def split_long(text: str) -> str:
+    """Split any over-long paragraph at sentence boundaries so each fits on screen."""
+    out: list[str] = []
+    for para in text.split("\n\n"):
+        if len(para) <= MAX_PARAGRAPH_CHARS:
+            out.append(para)
+            continue
+        sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", para)
+        cur = ""
+        for s in sentences:
+            if cur and len(cur) + 1 + len(s) > MAX_PARAGRAPH_CHARS:
+                out.append(cur)
+                cur = s
+            else:
+                cur = f"{cur} {s}".strip() if cur else s
+        if cur:
+            out.append(cur)
+    return "\n\n".join(out)
+
+
+# Context-specific corrections for whisper transcription errors.
+CORRECTIONS = [
+    ("Infused, he visits", "Confused, he visits"),
+    ("They're suffering often unnoticed", "Their suffering often unnoticed"),
+    ("patterns of abuse of behavior", "patterns of abusive behavior"),
+    ("Abuse of behavior is often inconsistent", "Abusive behavior is often inconsistent"),
+    ("all-eat-shape cutlet", "oval-shaped cutlet"),
+    (
+        "Continuously in all weather conditions, they use",
+        "Operating continuously in all weather conditions, they use",
+    ),
+    (
+        "The humble snail may appear simple, but its mouth tells a different story. They possess",
+        "The humble snail may appear simple, but its mouth tells a different story. It possesses",
+    ),
+    ("Project Project", "Project"),
+    ("k' nuh", "k-nuh"),
+    (
+        "per unit. warranty each, starter filter packs. Includes three units, two-year",
+        "per unit. Includes three units, two-year warranty each, starter filter packs.",
+    ),
+]
+
+
+def fix_quotes(text: str) -> str:
+    """Repair spaces around double quotation marks lost by PDF glyph boxes."""
+    def fix_para(para: str) -> str:
+        out: list[str] = []
+        is_open = True
+        for i, ch in enumerate(para):
+            if ch == '"':
+                if is_open:
+                    if out and out[-1] not in " \t(":
+                        out.append(" ")
+                    out.append(ch)
+                    is_open = False
+                else:
+                    out.append(ch)
+                    nxt = para[i + 1] if i + 1 < len(para) else ""
+                    if nxt and (nxt.isalnum() or nxt == "("):
+                        out.append(" ")
+                    is_open = True
+            else:
+                out.append(ch)
+        return "".join(out)
+
+    return "\n\n".join(fix_para(p) for p in text.split("\n\n"))
+
+
+def polish(text: str) -> str:
+    """Apply word-level corrections and quote-spacing repairs."""
+    for old, new in CORRECTIONS:
+        text = text.replace(old, new)
+    return fix_quotes(text)
+
+
+def detect_breaks(kept: list[tuple[int, float, str]]) -> list[bool]:
+    """True where a new paragraph starts (bigger-than-normal vertical gap)."""
+    gaps = [
+        kept[i][1] - kept[i - 1][1]
+        for i in range(1, len(kept))
+        if kept[i][0] == kept[i - 1][0] and kept[i][1] > kept[i - 1][1]
+    ]
+    if not gaps:
+        return [False] * len(kept)
+    threshold = median(gaps) * 1.3
+
+    breaks = [False] * len(kept)
+    for i in range(1, len(kept)):
+        p0, y0, _ = kept[i - 1]
+        p1, y1, _ = kept[i]
+        if p0 != p1:
+            continue  # page boundary: text continues, no break
+        if y1 - y0 > threshold:
+            breaks[i] = True
+    return breaks
+
+
+def join_paragraphs(kept: list[tuple[int, float, str]]) -> str:
+    """Reflow each paragraph and join with blank lines (tt's paragraph delimiter)."""
+    breaks = detect_breaks(kept)
+    paragraphs: list[str] = []
+    cur: list[str] = []
+    for i, (_, _, s) in enumerate(kept):
+        if breaks[i] and cur:
+            paragraphs.append(reflow(cur))
+            cur = []
+        cur.append(s)
+    if cur:
+        paragraphs.append(reflow(cur))
+    return "\n\n".join(paragraphs)
+
+
+def extract_article(pdf: Path) -> tuple[str, str] | None:
+    """Return (title, text) for the article in a PDF, or None if it has none."""
+    lines = pdf_bbox_lines(pdf)
+
+    start = None
+    for i, (_, _, t) in enumerate(lines):
+        if ARTICLE_START_RE.match(t):
+            start = i
+            break
+    if start is None:
+        return None
+    start_page = lines[start][0]
+
+    article: list[tuple[int, float, str]] = []
+    for i in range(start + 1, len(lines)):
+        page, ymin, t = lines[i]
+        s = t.strip()
+        if SECTION_END_RE.match(s) or CREDITS_RE.match(s) or KEY_POINT_RE.match(s):
+            break
+        if page > start_page and ymin < 60:
+            # running header (article title + "English Digest") at the top of
+            # later pages; drop it regardless of how its text is split.
+            continue
+        article.append((page, ymin, s))
+
+    # Strip layout artifacts: page headers, page numbers, figure captions.
+    kept: list[tuple[int, float, str]] = []
+    i, n = 0, len(article)
+    while i < n:
+        page, ymin, s = article[i]
+        if s.startswith("English Digest"):
+            # page-header marker; drop it and the running-title line(s) above it
+            while kept and kept[-1][0] == page:
+                kept.pop()
+            i += 1
+            continue
+        if "English Digest" in s:
+            # one-line page header (title + "English Digest" on the same line)
+            i += 1
+            continue
+        if PAGE_NUM_RE.match(s):
+            i += 1
+            continue
+        if FIGURE_RE.match(s):
+            # skip the caption block up to the next section heading
+            i += 1
+            while i < n and article[i][2] and not SECTION_END_RE.match(article[i][2]):
+                i += 1
+            continue
+        kept.append((page, ymin, s))
+        i += 1
+
+    if not kept:
+        return None
+
+    text = polish(split_long(fix_apostrophes(join_paragraphs(kept).translate(PUNCT))))
+    title = first_sentence_of(text)
+    return title, text
+
+
+MONTH_RE = re.compile(r"(\d{4})年(\d{2})月號")
+UNIT_RE = re.compile(r"Unit\s*(\d+(?:-\d+)?)")
+
+
+def parse_filename(stem: str) -> tuple[str, str, str]:
+    month = unit = ""
+    m = MONTH_RE.search(stem)
+    if m:
+        month = f"{m.group(1)}-{m.group(2)}"
+    u = UNIT_RE.search(stem)
+    if u:
+        unit = u.group(1)
+    cn = re.sub(r"^\d{4}年\d{2}月號\s+Unit\s+\d+(?:-\d+)?\s*", "", stem)
+    cn = re.sub(r"^M(?=[\u4e00-\u9fff])", "", cn)  # stray "M" rename artifact
+    return month, unit, cn.strip()
+
+
+def make_flag(stem: str) -> str:
+    """Short unique flag from the filename: YYMM + 'u'+unit, or YYMM + unit+part."""
+    yy = mm = ""
+    m = MONTH_RE.search(stem)
+    if m:
+        yy, mm = m.group(1)[2:], m.group(2)
+    u = UNIT_RE.search(stem)
+    if u:
+        part = u.group(1)
+        if "-" in part:
+            unit, sub = part.split("-", 1)
+            return f"{yy}{mm}{unit.zfill(2)}{sub}"
+        return f"{yy}{mm}u{part.zfill(2)}"
+    return f"{yy}{mm}"
+
+
+def cmd_build() -> int:
+    pdfs = sorted(SRC_DIR.glob("*.pdf"))
+    articles: list[dict] = []
+    skipped: list[str] = []
+    errors: list[str] = []
+
+    for pdf in pdfs:
+        try:
+            got = extract_article(pdf)
+        except Exception as exc:  # noqa: BLE001 - report and continue
+            errors.append(f"{pdf.name}: {exc}")
+            continue
+        if got is None:
+            skipped.append(pdf.name)
+            continue
+        title, text = got
+        month, unit, cn = parse_filename(pdf.stem)
+        articles.append(
+            {
+                "month": month,
+                "unit": unit,
+                "flag": make_flag(pdf.stem),
+                "source": pdf.stem,
+                "cn_title": cn,
+                "title": title,
+                "text": text,
+            }
+        )
+
+    articles.sort(key=lambda a: a["source"])
+    with DB_PATH.open("w", encoding="utf-8") as f:
+        for a in articles:
+            f.write(json.dumps(a, ensure_ascii=False) + "\n")
+
+    # a fresh DB invalidates any in-progress deck
+    STATE_PATH.unlink(missing_ok=True)
+
+    print(f"PDFs found:      {len(pdfs)}")
+    print(f"Articles saved:  {len(articles)}")
+    print(f"Skipped (no '2 The article'): {len(skipped)}")
+    for s in skipped:
+        print(f"  - {s}")
+    if errors:
+        print(f"Errors: {len(errors)}")
+        for e in errors:
+            print(f"  ! {e}")
+    print(f"Database: {DB_PATH}")
+    return 0
+
+
+def load_articles() -> list[dict]:
+    return [json.loads(ln) for ln in DB_PATH.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+def show_article(a: dict, remaining: str | None = None) -> None:
+    print()
+    print(f"{a.get('month', '')} · Unit {a.get('unit', '')}".strip(" ·"))
+    if a.get("flag"):
+        print(f"flag: {a['flag']}")
+    if a.get("cn_title"):
+        print(a["cn_title"])
+    if a.get("title"):
+        print(a["title"])
+    if remaining is not None:
+        print(remaining)
+
+
+def cmd_next(flag: str | None = None) -> int:
+    if not DB_PATH.exists():
+        print("No database yet. Run: python3 digest_typing.py build", file=sys.stderr)
+        return 1
+    articles = load_articles()
+    if not articles:
+        print("Database is empty.", file=sys.stderr)
+        return 1
+
+    if flag is not None:
+        matches = [a for a in articles if a.get("flag") == flag]
+        if not matches:
+            print(f"No article with flag '{flag}'. Run 'digest-practice -l' to list flags.", file=sys.stderr)
+            return 1
+        a = matches[0]
+        CACHE_PATH.write_text(a["text"] + "\n", encoding="utf-8")
+        show_article(a)
+        return 0
+
+    queue = []
+    if STATE_PATH.exists():
+        try:
+            queue = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, ValueError):
+            queue = []
+    if not queue:
+        queue = list(range(len(articles)))
+        random.shuffle(queue)
+
+    idx = queue.pop(0)
+    STATE_PATH.write_text(json.dumps(queue), encoding="utf-8")
+
+    a = articles[idx]
+    CACHE_PATH.write_text(a["text"] + "\n", encoding="utf-8")
+    remaining = f"Remaining: {len(queue)} / {len(articles)}"
+    if not queue:
+        remaining += "\nDeck finished - next draw reshuffles."
+    show_article(a, remaining)
+    return 0
+
+
+def _unit_sort_key(unit: str) -> tuple[int, int]:
+    """Sort key for unit labels: '07' -> (7, 0), '08-1' -> (8, 1)."""
+    if "-" in unit:
+        main, sub = unit.split("-", 1)
+        return (int(main), int(sub))
+    return (int(unit), 0)
+
+
+def cmd_list() -> int:
+    if not DB_PATH.exists():
+        print("No database yet. Run: python3 digest_typing.py build", file=sys.stderr)
+        return 1
+    articles = load_articles()
+    if not articles:
+        print("Database is empty.", file=sys.stderr)
+        return 1
+    for a in sorted(articles, key=lambda x: (x.get("month", ""), _unit_sort_key(x.get("unit", "")))):
+        print(f"{a.get('flag',''):9}  {a.get('month',''):7}  Unit {a.get('unit',''):5}  {a.get('cn_title','')}")
+    return 0
+
+
+HELP = """English Digest typing practice.
+
+Usage:
+  digest-practice [FLAG]   draw and type an article (random if FLAG is omitted)
+  digest-practice -l       list every article with its flag
+  digest-practice -h       show this help
+
+Flag format (from the PDF filename):
+  YYMM + "u" + unit        single unit     e.g. 2604u07
+  YYMM + unit + part       multi-part unit e.g. 2604081
+
+Examples:
+  2026年04月號 Unit 07   ...  ->  2604u07
+  2026年04月號 Unit 08-1 ...  ->  2604081
+"""
+
+
+def cmd_help() -> int:
+    print(HELP)
+    return 0
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if not args or args[0] in ("-h", "--help", "help"):
+        print(HELP)
+        return 0 if args else 2
+    cmd = args[0]
+    if cmd == "build":
+        return cmd_build()
+    if cmd in ("-l", "--list", "list"):
+        return cmd_list()
+    if cmd == "next":
+        return cmd_next(args[1] if len(args) > 1 else None)
+    print(HELP)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

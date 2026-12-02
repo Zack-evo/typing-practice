@@ -1,0 +1,17 @@
+# This repository holds code only. The databases, per-user state and typing
+# caches live in ~/Documents/zsh_refer, where the scripts' absolute paths and
+# the shell aliases expect them. The patterns below are defensive: they stop a
+# stray run from committing data if one ever lands here.
+
+*.jsonl
+.gre_issue_session*.json
+.gre_issue_state*.json
+.digest_typing_state.json
+.eslpod_typing_state.json
+typetest*.txt
+history.jsonl
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
