@@ -1,7 +1,11 @@
-# This repository holds code only. The databases, per-user state and typing
-# caches live in ~/Documents/zsh_refer, where the scripts' absolute paths and
-# the shell aliases expect them. The patterns below are defensive: they stop a
-# stray run from committing data if one ever lands here.
+# This repository holds code and launchers only. Databases built from the
+# source PDFs live in data/ and are regenerable, so they are ignored. Per-user
+# state and the typing caches stay in ~/Documents/zsh_refer, where the wrappers
+# and shell aliases read them. The patterns below cover both.
+
+# Databases built from the source PDFs live here but are not tracked: they are
+# regenerable, and the GRE pool alone is under 80KB while the essays are 1.5MB.
+/data/
 
 *.jsonl
 .gre_issue_session*.json

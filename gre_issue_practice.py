@@ -35,9 +35,14 @@ import sys
 import textwrap
 from pathlib import Path
 
+# Paths are resolved from this file's location rather than hardcoded, so the
+# project can move without breaking. Databases live in data/ beside the code;
+# per-user state, the typing cache and reports stay where the wrappers expect.
+CODE_DIR = Path(__file__).resolve().parent
+DATA_DIR = CODE_DIR / "data"
 PDF_PATH = Path("/home/zack/Documents/03 English All/GRE/issue-pool.pdf")
-TOPICS_PATH = Path("/home/zack/Documents/zsh_refer/gre_issue_pool.jsonl")
-ESSAYS_PATH = Path("/home/zack/Documents/zsh_refer/gre_issue_essays.jsonl")
+TOPICS_PATH = DATA_DIR / "gre_issue_pool.jsonl"
+ESSAYS_PATH = DATA_DIR / "gre_issue_essays.jsonl"
 CACHE_PATH = Path("/home/zack/Documents/zsh_refer/typetest_gre.txt")   # owner's typing buffer
 
 # Per-user state lives beside the shared data; the report lives with the GRE
@@ -234,6 +239,7 @@ def pdf_text(pdf: Path) -> str:
 
 def cmd_build() -> int:
     topics = parse_topics(pdf_text(PDF_PATH))
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     with TOPICS_PATH.open("w", encoding="utf-8") as f:
         for i, (stmt, instr) in enumerate(topics, 1):
             f.write(json.dumps({

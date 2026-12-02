@@ -19,8 +19,14 @@ import sys
 import textwrap
 from pathlib import Path
 
+# Paths are resolved from this file's location rather than hardcoded, so the
+# project can move without breaking. Databases live in data/ beside the code;
+# per-run state and the typing cache stay in zsh_refer, where the shell
+# wrappers and aliases read them.
+CODE_DIR = Path(__file__).resolve().parent
+DATA_DIR = CODE_DIR / "data"
 SRC_DIR = Path("/home/zack/Documents/03 English All/ESLpod/ESL Podcast Learning Guide")
-DB_PATH = Path("/home/zack/Documents/zsh_refer/eslpod_articles.jsonl")
+DB_PATH = DATA_DIR / "eslpod_articles.jsonl"
 STATE_PATH = Path("/home/zack/Documents/zsh_refer/.eslpod_typing_state.json")
 CACHE_PATH = Path("/home/zack/Documents/zsh_refer/typetest_eslpod.txt")
 
@@ -374,6 +380,7 @@ def cmd_build() -> int:
         if i % 100 == 0:
             print(f"  ...{i}/{len(best)}", flush=True)
 
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     with DB_PATH.open("w", encoding="utf-8") as f:
         for a in articles:
             f.write(json.dumps(a, ensure_ascii=False) + "\n")

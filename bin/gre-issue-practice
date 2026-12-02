@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# GRE "Analyze an Issue" typing practice - daily entry point.
+#
+# Usage:
+#   gre-issue-practice                draw a random topic
+#   gre-issue-practice FLAG           draw a specific topic by 3-digit number (e.g. 042)
+#   gre-issue-practice -l             list all topics (F=for A=against B=balanced)
+#   gre-issue-practice -c             check every paragraph fits one 18 pt screen
+#   gre-issue-practice -s             count topics that have for/against pairs
+#   gre-issue-practice -r             rebuild this user's practice report
+#   gre-issue-practice -u NAME ...    practise as NAME (also: --user NAME)
+#   gre-issue-practice -h             show help
+#
+# Each user gets a separate deck and a separate practice report under
+#   /home/zack/Documents/03 English All/GRE/issue-typing-report/<user>/
+# Without -u the login name is used, so single-user use is unchanged.
+#
+# After the topic is shown you get a menu: preview the for essay, the against
+# essay, or the balanced essay, then press Enter to type whichever is loaded.
+
+# Resolve this script's real location, following symlinks, so the repository
+# can live anywhere and be linked onto PATH from ~/.local/bin.
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+py="$here/../gre_issue_practice.py"
+cache=/home/zack/Documents/zsh_refer/typetest_gre.txt
+owner_cache="$cache"
+
+# -u/--user may appear anywhere, so pull it out before dispatching rather than
+# relying on $1. Everything else is passed through in order.
+user_args=()
+rest=()
+while (($#)); do
+  case "$1" in
+    -u|--user)
+      if (($# < 2)); then
+        printf 'gre-issue-practice: -u/--user needs a name.\n' >&2
+        exit 2
+      fi
+      user_args+=(--user "$2")
+      shift 2
+      ;;
+    --user=*)
+      user_args+=(--user "${1#--user=}")
+      shift
+      ;;
+    *)
+      rest+=("$1")
+      shift
+      ;;
+  esac
+done
+
+arg="${rest[0]:-}"
+
+
+case "$arg" in
+  -l|--list|list)   python3 "$py" "${user_args[@]}" list; exit 0 ;;
+  -c|--check|check) python3 "$py" "${user_args[@]}" check; exit $? ;;
+  -s|--stats|stats) python3 "$py" "${user_args[@]}" stats; exit 0 ;;
+  -r|--report|report) python3 "$py" "${user_args[@]}" report; exit $? ;;
+  -h|--help|help)   python3 "$py" "${user_args[@]}" help; exit 0 ;;
+  "")               draw_out=$(python3 "$py" "${user_args[@]}" next --menu --prep) || exit $? ;;
+  *)                draw_out=$(python3 "$py" "${user_args[@]}" next --menu --prep "$arg") || exit $? ;;
+esac
+
+# Page the preview when we own the terminal; dump it otherwise so piping works.
+show_essay() {
+  if [ -t 1 ]; then
+    bat --style=plain --paging=always "$cache" || cat "$cache"
+  else
+    bat --style=plain --paging=never "$cache" || cat "$cache"
+  fi
+}
+
+# Comfortable typing font, restored on exit.
+# Resize the font only when we are actually inside kitty. The IPC call blocks
+# forever if the socket is unreachable, and `timeout` alone does not save us:
+# kitty ignores SIGTERM, so it needs -k to escalate to SIGKILL.
+# Match digest-practice / eslpod-practice exactly: call kitty directly and ignore
+# failure. Wrapping it in `timeout -k 1 3` was the bug - when the IPC did not
+# answer immediately the call sat there for the full 3 s and was then SIGKILLed,
+# so the font was never applied AND typing entry stalled for seconds.
+font_set() {
+  kitty @ set-font-size "$1" 2>/dev/null || true
+}
+
+start_typing() {
+  font_set 18.0
+  # EXIT only. Trapping INT here replaced the default SIGINT behaviour, so
+  # Ctrl+C ran the handler and carried on instead of quitting - and with a
+  # child that ignored the signal the session looked unkillable.
+  trap 'font_set 0' EXIT
+  # Wall-clock the typing run and record it against the topic just loaded, so the
+  # report can show how long each attempt took. tt's own exit code is ignored:
+  # quitting mid-essay is still a timed attempt.
+  # tt's report is shown (it is the point of the exercise), and -w keeps it
+  # inside the window: the block is centred and grows with the mistake list, so
+  # without a width it runs off both edges. The detail file in
+  # <report>/sessions/ is written as well, so nothing is lost.
+  local cols w started ended words
+  cols=$(tput cols 2>/dev/null || echo 80)
+  case "$cols" in ''|*[!0-9]*) cols=80 ;; esac
+  (( cols < 40 )) && cols=40
+  w=$(( (cols - 16) * 5 / 6 ))
+  (( w < 30 )) && w=30
+
+  words=$(wc -w < "$cache" 2>/dev/null || echo 0)
+  case "$words" in ''|*[!0-9]*) words=0 ;; esac
+
+  started=$(date +%s)
+  bat "$cache" | tt -notheme -w "$w" || true
+  ended=$(date +%s)
+  # A demo draw switches to the "demo" account, so the follow-up call has to
+  # read that session rather than whoever launched the wrapper.
+  local timed_user=("${user_args[@]}")
+  [ -n "${effective_user:-}" ] && timed_user=(--user "$effective_user")
+  python3 "$py" "${timed_user[@]}" timed "$((ended - started))" "$words" || true
+}
+
+# The draw appends one marker line telling us the typing buffer and whether this
+# is the demo. Strip it before display and act on it, so no second python startup
+# is needed.
+cache=""; kind=""
+# Same trap: if the marker is missing, grep returns 1 and `set -e` aborts.
+prep_line=$(printf '%s\n' "$draw_out" | grep -a '^@@PREP' | tail -n1 || true)
+if [ -n "$prep_line" ]; then
+  prep_body=${prep_line#@@PREP}
+  prep_body=${prep_body#$'\t'}
+  cache=${prep_body%%$'\t'*}
+  prep_rest=${prep_body#*$'\t'}
+  kind=${prep_rest%%$'\t'*}
+  effective_user=${prep_rest#*$'\t'}
+  [ "$effective_user" != "$prep_rest" ] || effective_user=""
+fi
+# || true is required: for the demo the output is ONLY the marker line, so
+# grep -v matches nothing, returns 1, and `set -e` would kill the script before
+# typing starts. That is why `gre-issue-practice 000` exited instantly.
+printf '%s\n' "$draw_out" | grep -av '^@@PREP' || true
+[ -n "$cache" ] || cache=/home/zack/Documents/zsh_refer/typetest_gre.txt
+[ "$kind" = "demo" ] || kind=practice
+
+# The demonstration (flag 000) has no statement, no instruction and no stance
+# menu: it drops straight into the typing test.
+if [ "$kind" = "demo" ]; then
+  start_typing
+  exit 0
+fi
+
+first_pass=1
+while true; do
+  # next --menu already printed the statement and the menu, so only re-print the
+  # menu after a preview has changed which essay is loaded.
+  if [ "$first_pass" = 1 ]; then
+    first_pass=0
+  else
+    echo
+    python3 "$py" "${user_args[@]}" menu || break
+  fi
+  printf '> '
+  choice=""
+  read -r choice || break
+  case "$choice" in
+    1|2|3)
+      echo
+      if python3 "$py" "${user_args[@]}" preview "$choice"; then
+        show_essay
+      fi
+      ;;
+    "") break ;;
+    *) printf 'Choose 1, 2, 3, or press Enter to start typing.\n' ;;
+  esac
+done
+
+start_typing

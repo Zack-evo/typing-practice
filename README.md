@@ -6,25 +6,60 @@ it with `tt` and log the result.
 
 | Script | Draws from | Flag |
 |---|---|---|
-| `gre_issue_practice.py` | ETS "Analyze an Issue" pool — 159 topics, three model essays each | 3-digit topic number, `000` is a demo |
+| `gre_issue_practice.py` | ETS "Analyze an Issue" pool — 159 topics, 478 essays | 3-digit topic number, `000` is a demo |
 | `digest_typing.py` | English Digest PDFs — 134 articles | source filename stem |
 | `eslpod_typing.py` | ESL Podcast Learning Guides — 1,077 episodes | 4-digit episode number |
 
-## Code here, data there
+## Layout
 
-The scripts live in this repository. Their databases, per-user deck state and
-typing caches stay in `~/Documents/zsh_refer/`, because:
+```
+typing-practice/
+  gre_issue_practice.py   the three engines
+  digest_typing.py
+  eslpod_typing.py
+  bin/                    launchers, symlinked onto PATH
+    gre-issue-practice
+    digest-practice
+    eslpod-practice
+  data/                   databases, ignored by git
+    gre_issue_pool.jsonl
+    gre_issue_essays.jsonl
+    english_digest_articles.jsonl
+    eslpod_articles.jsonl
+```
 
-- all three hardcode absolute paths to that folder at the top of the file
-  (`STATE_DIR`, `DB_PATH`, `CACHE_PATH` and friends);
-- the shell aliases in `~/.zshrc` read files from there (`tt_history.csv`,
-  `typetest.txt`, `usmap.txt`).
+The launchers in `bin/` are the canonical copies and are tracked. They are
+symlinked into `~/.local/bin`, which is on `PATH`:
 
-So moving the scripts does not move the data, and the data does not need to be
-version-controlled. If you ever relocate the data, edit those constants.
+```sh
+ln -sfn ~/Projects/typing-practice/bin/gre-issue-practice ~/.local/bin/gre-issue-practice
+ln -sfn ~/Projects/typing-practice/bin/digest-practice    ~/.local/bin/digest-practice
+ln -sfn ~/Projects/typing-practice/bin/eslpod-practice    ~/.local/bin/eslpod-practice
+```
 
-`.gitignore` excludes data patterns defensively — nothing here should ever
-produce a tracked `.jsonl`.
+Each launcher resolves its own location with `readlink -f`, so the repository
+can be moved and the symlinks will still work — a symlink is followed before
+the engine path is computed.
+
+## Code here, data here, state there
+
+Scripts and launchers live in this repository, and so do the databases — in
+`data/`, ignored by git because they are rebuilt from the source PDFs.
+
+The engines compute `DATA_DIR` from their own file location, so nothing is
+hardcoded to a home directory and the whole project is relocatable.
+
+Per-user deck state and typing caches stay in `~/Documents/zsh_refer/`, because
+the shell aliases read them there and they are runtime artifacts rather than
+content:
+
+- `.gre_issue_state.<user>.json`, `.gre_issue_session.<user>.json`
+- `.digest_typing_state.json`, `.eslpod_typing_state.json`
+- `typetest_gre.txt`, `typetest.txt`, `typetest_eslpod.txt`
+- `tt_history.csv`, `usmap.txt` (read by aliases in `~/.zshrc`)
+
+If you move those, edit the `STATE_PATH` / `CACHE_PATH` constants at the top of
+the engines and the cache paths in `bin/`.
 
 ## Usage
 
@@ -37,6 +72,15 @@ python3 gre_issue_practice.py -r        # rebuild this user's report
 
 python3 digest_typing.py -l             # list articles
 python3 eslpod_typing.py 0019           # draw episode 19
+```
+
+Or through the launchers, which also set the typing font and pipe the drawn
+passage into `tt`:
+
+```sh
+gre-issue-practice 116
+digest-practice
+eslpod-practice 0019
 ```
 
 Each script also takes a `build` subcommand that rebuilds its database from the

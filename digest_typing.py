@@ -21,8 +21,14 @@ from html import unescape
 from pathlib import Path
 from statistics import median
 
+# Paths are resolved from this file's location rather than hardcoded, so the
+# project can move without breaking. Databases live in data/ beside the code;
+# per-run state and the typing cache stay in zsh_refer, where the shell
+# wrappers and aliases read them.
+CODE_DIR = Path(__file__).resolve().parent
+DATA_DIR = CODE_DIR / "data"
 SRC_DIR = Path("/home/zack/Documents/03 English All/English Digest")
-DB_PATH = Path("/home/zack/Documents/zsh_refer/english_digest_articles.jsonl")
+DB_PATH = DATA_DIR / "english_digest_articles.jsonl"
 STATE_PATH = Path("/home/zack/Documents/zsh_refer/.digest_typing_state.json")
 CACHE_PATH = Path("/home/zack/Documents/zsh_refer/typetest.txt")
 
@@ -391,6 +397,7 @@ def cmd_build() -> int:
         )
 
     articles.sort(key=lambda a: a["source"])
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     with DB_PATH.open("w", encoding="utf-8") as f:
         for a in articles:
             f.write(json.dumps(a, ensure_ascii=False) + "\n")

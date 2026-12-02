@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ESL Podcast typing practice - daily entry point.
+#
+# Usage:
+#   eslpod-practice           type a random episode
+#   eslpod-practice FLAG      type a specific episode by 4-digit number (e.g. 0019)
+#   eslpod-practice -h        show help
+#
+# Rebuild the database after adding new guides:
+#   python3 ~/Projects/typing-practice/eslpod_typing.py build
+
+# Resolve this script's real location, following symlinks, so the repository
+# can live anywhere and be linked onto PATH from ~/.local/bin.
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+py="$here/../eslpod_typing.py"
+arg="${1:-}"
+
+case "$arg" in
+  -h|--help|help)  python3 "$py" help; exit 0 ;;
+  "")              python3 "$py" next ;;
+  *)               python3 "$py" next "$arg" ;;
+esac
+
+echo
+printf 'Press Enter to start typing... '
+read -r
+echo
+
+# Enlarge the font for comfortable typing, then restore on exit.
+kitty @ set-font-size 18.0 2>/dev/null || true
+restore_font() { kitty @ set-font-size 0 2>/dev/null || true; }
+trap restore_font EXIT INT TERM
+
+bat /home/zack/Documents/zsh_refer/typetest_eslpod.txt | tt -notheme
