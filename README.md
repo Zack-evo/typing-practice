@@ -173,6 +173,10 @@ The full flag list, as `-h` prints it:
 
 ![Output of gre-issue-practice -h](images/help.png)
 
+A `word-practice` card, rendered into kitty as an image — the prompt waits below it:
+
+![A word-practice card showing bonesetting, its pronunciation, meaning and five example sentences, with 'Press Enter to start typing' below](images/word-card.png)
+
 ### The interactive menu
 
 ```

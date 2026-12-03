@@ -9,6 +9,8 @@ card, pages in wordlist order. The PDF is **not tracked** (the repository ignore
 word), draws without repeating until the deck is exhausted, renders the page to
 PNG and hands it to kitty's `icat`; press Enter and the examples load into `tt`.
 
+![A card in kitty: bonesetting, its pronunciation, meaning and five example sentences, and the prompt to start typing](../images/word-card.png)
+
 ## Requirements
 
 - `python3` (standard library only)
