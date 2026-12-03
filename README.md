@@ -1,14 +1,17 @@
 # Typing practice engines
 
-Three small Python scripts that turn reading material into typing practice. Each
-draws a passage, writes it to a cache file, and prints its title; you then type
-it with a terminal typing tutor and log the result.
+Three small Python scripts that turn reading material into typing practice, plus
+a flashcard subproject (`word-practice/`). Each engine draws a passage, writes it
+to a cache file, and prints its title; you then type it with a terminal typing
+tutor and log the result. `word-practice` draws a card, shows it as an image in
+kitty, and types its example sentences.
 
 | Script | Draws from | Flag |
 |---|---|---|
 | `gre_issue_practice.py` | ETS "Analyze an Issue" pool — 159 topics, 477 model essays | 3-digit topic number, `000` is a demo |
 | `digest_typing.py` | English Digest PDFs — 134 articles | source filename stem |
 | `eslpod_typing.py` | ESL Podcast Learning Guides — 1,077 episodes | 4-digit episode number |
+| `word-practice/bin/word-practice` | Flashcard deck PDF — one card per page | page number or word |
 
 Only the GRE tool works straight from a clone: its databases ship with the
 repository. The other two extract text from copyrighted publications that you
@@ -55,6 +58,10 @@ typing-practice/
     gre-issue-practice
     digest-practice
     eslpod-practice
+  word-practice/          flashcard subproject (own engine, deck and README)
+    word_practice.py
+    bin/word-practice
+    flashcards/           the deck PDF, git-ignored
   data/                   databases
     gre_issue_pool.jsonl      published
     gre_issue_essays.jsonl    published (CC BY 4.0)
@@ -111,6 +118,9 @@ gre-issue-practice -u alice     # keep a separate deck and report
 digest-practice                 # draw an article
 digest-practice 2604u01         # draw a specific article
 eslpod-practice 0019            # draw episode 19
+word-practice                   # draw a flashcard, show it in kitty, then type it
+word-practice 58                # draw card 58 by page number
+word-practice focal             # draw by word
 ```
 
 ### What it looks like

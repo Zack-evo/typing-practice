@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Word-practice — draw a flashcard, look at it, then type its example sentences.
+#
+# Usage:
+#   word-practice            draw a random card (no repeats until the deck is done)
+#   word-practice 58         draw card 58 (page number in the PDF)
+#   word-practice focal      draw by word
+#   word-practice -l         list every card: page, word, pronunciation
+#   word-practice -s         how many cards have been drawn so far
+#   word-practice build      re-index the PDF (after replacing the deck)
+#   word-practice -h         show help
+#
+# The card is drawn as an image in kitty (kitty +kitten icat); outside kitty the
+# word and its page are printed instead. Press Enter to start typing the example
+# sentences with tt.
+
+# Resolve this script's real location, following symlinks, so the subproject can
+# live anywhere and be linked onto PATH from ~/.local/bin.
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+py="$here/../word_practice.py"
+args=("$@")
+first="${args[0]:-}"
+
+case "$first" in
+  -l|--list|list)   python3 "$py" list; exit 0 ;;
+  -L|--long)        python3 "$py" list --long; exit 0 ;;
+  -s|--stats|stats) python3 "$py" stats; exit 0 ;;
+  -h|--help|help)   python3 "$py" help; exit 0 ;;
+  build|index)      python3 "$py" build; exit 0 ;;
+esac
+
+# Font IPC only works inside kitty. Outside it, `kitty @` can block forever
+# waiting on a socket that does not exist, so never call it unguarded.
+font_set() {
+  [ -n "${KITTY_WINDOW_ID:-}" ] || return 0
+  kitty @ set-font-size "$1" 2>/dev/null || true
+}
+
+# The engine prints its header on stdout and one @@PREP marker line that tells
+# us the typing buffer, the rendered card image and the card's identity.
+draw_out=$(python3 "$py" next --prep "${args[@]}") || exit $?
+
+prep_line=$(printf '%s\n' "$draw_out" | grep -a '^@@PREP' | tail -n1 || true)
+cache=""; image=""; word=""; page=""; total=""
+if [ -n "$prep_line" ]; then
+  body=${prep_line#@@PREP}
+  body=${body#$'\t'}
+  cache=${body%%$'\t'*}
+  rest=${body#*$'\t'}
+  image=${rest%%$'\t'*}
+  rest=${rest#*$'\t'}
+  word=${rest%%$'\t'*}
+  rest=${rest#*$'\t'}
+  ipa=${rest%%$'\t'*}
+  rest=${rest#*$'\t'}
+  page=${rest%%$'\t'*}
+  total=${rest#*$'\t'}
+fi
+
+# Draw the card centred in the frame. icat fits the image inside the placement
+# rectangle and only centres it horizontally, so a rectangle bigger than the
+# picture leaves it anchored to the top. Measure the picture and the cell size,
+# then hand icat a rectangle that matches the painted size exactly.
+# place_card IMAGE RESERVED_ROWS
+place_card() {
+  local img=$1 extra=$2 cols rows px pw ph iw ih cw ch avail h_from_w W H L T
+  cols=$(tput cols 2>/dev/null || echo 80)
+  rows=$(tput lines 2>/dev/null || echo 24)
+  case "$cols" in ''|*[!0-9]*) cols=80 ;; esac
+  case "$rows" in ''|*[!0-9]*) rows=24 ;; esac
+  (( cols < 20 )) && cols=20
+  (( rows < 10 )) && rows=10
+  avail=$((rows - extra))
+  (( avail < 4 )) && avail=4
+
+  px=$(kitty +kitten icat --print-window-size 2>/dev/null || true)
+  pw=${px%x*}; ph=${px#*x}
+  case "$pw" in ''|*[!0-9]*) pw= ;; esac
+  case "$ph" in ''|*[!0-9]*) ph= ;; esac
+  if [ -z "$pw" ] || [ -z "$ph" ]; then
+    pw=$((cols * 10)); ph=$((rows * 20))   # fallback: 1:2 cells
+  fi
+
+  iw=""; ih=""
+  if command -v identify >/dev/null 2>&1; then
+    read -r iw ih < <(identify -format '%w %h\n' "$img" 2>/dev/null || true)
+  fi
+  case "$iw" in ''|*[!0-9]*) iw=4 ;; esac
+  case "$ih" in ''|*[!0-9]*) ih=3 ;; esac
+
+  cw=$((pw / cols)); ch=$((ph / rows))
+  (( cw < 1 )) && cw=1
+  (( ch < 1 )) && ch=1
+
+  # icat never scales an image up: a picture smaller than the box is painted
+  # at its native size, anchored to the box's top-left. So the box must be the
+  # picture's native footprint in cells, capped to the frame, and then centred.
+  W=$(( iw / cw )); H=$(( ih / ch ))
+  (( W < 1 )) && W=1
+  (( H < 1 )) && H=1
+  (( W > cols )) && W=$cols
+  (( H > avail )) && H=$avail
+  L=$(( (cols - W) / 2 ))
+  T=$(( (rows - H) / 2 ))
+  kitty +kitten icat --align center --place "${W}x${H}@${L}x${T}" "$img" \
+    2>/dev/null || true
+}
+
+# In kitty the card is centred in the frame, hint on the last line.
+# Outside kitty there is no picture, so print the word, page and pronunciation.
+if [ -n "${KITTY_WINDOW_ID:-}" ] && [ -n "$image" ] && [ -f "$image" ]; then
+  rows=$(tput lines 2>/dev/null || echo 24)
+  case "$rows" in ''|*[!0-9]*) rows=24 ;; esac
+  (( rows > 12 )) || rows=12
+  clear 2>/dev/null || printf '\033[2J\033[H'
+  place_card "$image" 2
+  tput cup "$((rows - 1))" 0 2>/dev/null || printf '\n'
+  printf 'Press Enter to start typing %s... ' "$word"
+  read -r || exit 0
+  clear 2>/dev/null || printf '\033[2J\033[H'
+  printf '%s  %s\n\n' "$word" "$ipa"
+else
+  printf '%s\n' "$draw_out" | grep -av '^@@PREP' || true
+  echo
+  echo "(picture: page $page of the deck — run inside kitty to see it)"
+  echo
+  printf 'Press Enter to start typing %s... ' "${word:-the examples}"
+  read -r || exit 0
+  echo
+fi
+
+# Comfortable typing font, restored on exit. The IPC call is skipped outside
+# kitty and never blocks the session when the socket is unreachable.
+font_set 18.0
+trap 'font_set 0' EXIT
+
+# The font change resizes the grid, so ask for the column count afterwards.
+# A short settle avoids reading the old width before SIGWINCH lands.
+sleep 0.05
+cols=$(tput cols 2>/dev/null || echo 80)
+case "$cols" in ''|*[!0-9]*) cols=80 ;; esac
+(( cols < 40 )) && cols=40
+# Use the frame: leave only a two-character gutter on each side. The previous
+# (cols-16)*5/6 rule wrapped at ~45 columns on a 71-column grid, which looked
+# like aggressive wrapping on a wide window.
+w=$((cols - 4))
+(( w < 30 )) && w=30
+
+[ -n "$cache" ] && [ -f "$cache" ] || cache=$(python3 "$py" cache-path)
+
+started=$(date +%s)
+bat "$cache" | tt -notheme -w "$w" || true
+ended=$(date +%s)
+elapsed=$((ended - started))
+python3 "$py" done "$elapsed" >/dev/null 2>&1 || true
+
+# Leave the card on screen for review. The typing screen was cleared before tt,
+# and tt draws on the alternate screen, so the image is re-drawn here rather
+# than relying on the previous screen surviving the switch.
+font_set 0
+if [ -n "${KITTY_WINDOW_ID:-}" ] && [ -n "$image" ] && [ -f "$image" ]; then
+  rows=$(tput lines 2>/dev/null || echo 24)
+  case "$rows" in ''|*[!0-9]*) rows=24 ;; esac
+  (( rows > 12 )) || rows=12
+  clear 2>/dev/null || printf '\033[2J\033[H'
+  place_card "$image" 4
+  tput cup "$((rows - 2))" 0 2>/dev/null || printf '\n'
+  printf '%s  %s   card %s/%s · %ss\n' "$word" "$ipa" "$page" "$total" "$elapsed"
+else
+  echo
+  printf 'practised %s (%s/%s) in %ss\n' "$word" "$page" "$total" "$elapsed"
+fi

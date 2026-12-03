@@ -38,6 +38,11 @@ for launcher in gre-issue-practice digest-practice eslpod-practice; do
   echo "Linked: $bin/$launcher -> $root/bin/$launcher"
 done
 
+# word-practice is a subproject: its launcher lives beside its deck and engine.
+chmod +x "$root/word-practice/bin/word-practice"
+ln -sf "$root/word-practice/bin/word-practice" "$bin/word-practice"
+echo "Linked: $bin/word-practice -> $root/word-practice/bin/word-practice"
+
 case ":$PATH:" in
   *":$bin:"*) ;;
   *)
