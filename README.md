@@ -40,34 +40,48 @@ cd typing-practice
 ./install.sh
 ```
 
-`install.sh` symlinks the three launchers into `~/.local/bin`, which is usually
+`install.sh` symlinks the four launchers into `~/.local/bin`, which is usually
 already on `PATH`. Nothing is copied: editing the file in the repository is what
 you are editing, and git keeps tracking it. Pass a directory as the first
 argument to link somewhere else.
 
 ## Layout
 
+Every module is self-contained: its engine, its own copy of `paths.py`, its own
+git-ignored `local_config.py`, its launcher and its databases all sit together.
+Moving or removing one module never touches another.
+
 ```
 typing-practice/
-  gre_issue_practice.py   the three engines
-  digest_typing.py
-  eslpod_typing.py
-  paths.py                portable path resolution
-  local_config.py         optional, git-ignored, per machine
-  bin/                    launchers, linked onto PATH by install.sh
-    gre-issue-practice
-    digest-practice
-    eslpod-practice
+  gre-issue/              GRE "Analyze an Issue"
+    gre_issue_practice.py   the engine
+    paths.py                portable path resolution for this module
+    local_config.py         optional, git-ignored, per machine
+    bin/gre-issue-practice  launcher, linked onto PATH by install.sh
+    data/
+      gre_issue_pool.jsonl      published
+      gre_issue_essays.jsonl    published (CC BY 4.0)
+  digest/                 English Digest articles
+    digest_typing.py
+    paths.py
+    local_config.py
+    bin/digest-practice
+    data/english_digest_articles.jsonl   local only, built from your PDFs
+  eslpod/                 ESL Podcast Learning Guides
+    eslpod_typing.py
+    paths.py
+    local_config.py
+    bin/eslpod-practice
+    data/eslpod_articles.jsonl           local only, built from your PDFs
   word-practice/          flashcard subproject (own engine, deck and README)
     word_practice.py
     bin/word-practice
     flashcards/           the deck PDF, git-ignored
-  data/                   databases
-    gre_issue_pool.jsonl      published
-    gre_issue_essays.jsonl    published (CC BY 4.0)
-    english_digest_articles.jsonl   local only, built from your PDFs
-    eslpod_articles.jsonl           local only, built from your PDFs
 ```
+
+`paths.py` is duplicated per module on purpose: that is what makes a module
+self-contained. If you change the resolution rules, change all three copies.
+
 
 ## Where files live
 
@@ -76,7 +90,7 @@ anywhere. `paths.py` resolves three directories:
 
 | | order of preference |
 |---|---|
-| data | `local_config.py`, then `$<APP>_DATA`, then the clone's `data/`, then `$XDG_DATA_HOME/<app>` |
+| data | `local_config.py`, then `$<APP>_DATA`, then the module's `data/`, then `$XDG_DATA_HOME/<app>` |
 | state | `local_config.py`, then `$XDG_STATE_HOME/<app>` (default `~/.local/state/<app>`) |
 | cache | `local_config.py`, then `$XDG_CACHE_HOME/<app>` (default `~/.cache/<app>`) |
 
@@ -88,15 +102,21 @@ scratch file, nothing else. Reports for the GRE tool go under the data
 directory, in `<app>/reports/<user>/`.
 
 To pin any of these on one machine without touching tracked code, create
-`local_config.py` beside `paths.py`:
+`local_config.py` beside that module's `paths.py` — `gre-issue/local_config.py`,
+`digest/local_config.py` or `eslpod/local_config.py`. Each file holds only that
+module's settings:
 
 ```python
+# gre-issue/local_config.py
 STATE_DIR = "/some/where/state"
 CACHE_DIR = "/some/where/cache"
 REPORT_DIR = "/some/where/reports"
 GRE_PDF = "/path/to/issue-pool.pdf"
-DIGEST_SRC = "/path/to/English Digest"
-ESLPOD_SRC = "/path/to/ESL Podcast Learning Guide"
+
+# digest/local_config.py            # eslpod/local_config.py
+STATE_DIR = "..."                  STATE_DIR = "..."
+CACHE_DIR = "..."                  CACHE_DIR = "..."
+DIGEST_SRC = "..."                 ESLPOD_SRC = "..."
 ```
 
 It is git-ignored, so the published code stays portable while your machine keeps

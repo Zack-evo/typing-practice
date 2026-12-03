@@ -6,12 +6,18 @@
 # publications -- English Digest and the ESL Podcast Learning Guides -- so they
 # stay out of the repository. Run `build` locally, with your own copies of the
 # PDFs, to generate them.
+#
+# These patterns are deliberately slash-free. A pattern containing a slash is
+# anchored to the repository root, so `data/english_digest_articles.jsonl`
+# stopped matching the moment the file moved into digest/data/ -- and a single
+# `git add -A` would then have committed copyrighted article text. Without a
+# slash the names match at any depth, so reorganising modules cannot expose
+# them.
+english_digest_articles.jsonl
+eslpod_articles.jsonl
 
-data/english_digest_articles.jsonl
-data/eslpod_articles.jsonl
-
-# Machine-specific paths. See local_config.py -- without it, paths.py falls
-# back to the XDG directories.
+# Machine-specific paths. Each module carries its own copy; see that module's
+# paths.py, which falls back to the XDG directories without it.
 local_config.py
 
 # Runtime scratch that may land here if you override the cache location.
