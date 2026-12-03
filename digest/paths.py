@@ -4,7 +4,7 @@ Nothing here is tied to one person's home directory, so the repository can be
 cloned and used anywhere:
 
 - data    the clone's data/ directory, else $XDG_DATA_HOME/<app>
-- state   $XDG_STATE_HOME/<app>      (deck queues, sessions)
+- state   $XDG_STATE_HOME/<app>      (coverage ledger, sessions)
 - cache   $XDG_CACHE_HOME/<app>      (the scratch file the typing tutor reads)
 
 Each can be overridden by environment variable, and a git-ignored
@@ -57,7 +57,7 @@ def data_dir(app: str, pin: str = "DATA_DIR") -> Path:
 
 
 def state_dir(app: str, pin: str = "STATE_DIR") -> Path:
-    """Deck queues and session pointers. Disposable, but worth keeping."""
+    """Coverage ledgers and session pointers. Disposable, but worth keeping."""
     return _pinned(pin) or _xdg(
         "XDG_STATE_HOME", Path.home() / ".local" / "state"
     ) / app

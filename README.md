@@ -1,7 +1,7 @@
 # Typing practice engines
 
 Three small Python scripts that turn reading material into typing practice, plus
-a flashcard subproject (`word-practice/`). Each engine draws a passage, writes it
+a flashcard subproject (`word/`). Each engine draws a passage, writes it
 to a cache file, and prints its title; you then type it with a terminal typing
 tutor and log the result. `word-practice` draws a card, shows it as an image in
 kitty, and types its example sentences.
@@ -11,7 +11,7 @@ kitty, and types its example sentences.
 | `gre_issue_practice.py` | ETS "Analyze an Issue" pool — 159 topics, 477 model essays | 3-digit topic number, `000` is a demo |
 | `digest_typing.py` | English Digest PDFs — 134 articles | source filename stem |
 | `eslpod_typing.py` | ESL Podcast Learning Guides — 1,077 episodes | 4-digit episode number |
-| `word-practice/bin/word-practice` | Flashcard deck PDF — one card per page | page number or word |
+| `word/bin/word-practice` | Flashcard deck PDF — one card per page | page number or word |
 
 Only the GRE tool works straight from a clone: its databases ship with the
 repository. The other two extract text from copyrighted publications that you
@@ -73,7 +73,7 @@ typing-practice/
     local_config.py
     bin/eslpod-practice
     data/eslpod_articles.jsonl           local only, built from your PDFs
-  word-practice/          flashcard subproject (own engine, deck and README)
+  word/                    flashcard subproject (own engine, deck and README)
     word_practice.py
     bin/word-practice
     flashcards/           the deck PDF, git-ignored
@@ -97,8 +97,8 @@ anywhere. `paths.py` resolves three directories:
 `<app>` is the command name (`gre-issue-practice`, `digest-practice`,
 `eslpod-practice`), so the three keep separate state.
 
-State and caches are disposable: deleting them costs you the deck queue and the
-scratch file, nothing else. Reports for the GRE tool go under the data
+State and caches are disposable: deleting them costs you the coverage count and
+the scratch file, nothing else. Reports for the GRE tool go under the data
 directory, in `<app>/reports/<user>/`.
 
 To pin any of these on one machine without touching tracked code, create
@@ -133,7 +133,7 @@ gre-issue-practice -s           # how many topics have for/against pairs
 gre-issue-practice -r           # rebuild this user's practice report
 gre-issue-practice 000          # the demo: two paragraphs, straight into typing
 gre-issue-practice -h           # show help
-gre-issue-practice -u alice     # keep a separate deck and report
+gre-issue-practice -u alice     # keep a separate history and report
 
 digest-practice                 # draw an article
 digest-practice 2604u01         # draw a specific article
@@ -142,6 +142,21 @@ word-practice                   # draw a flashcard, show it in kitty, then type 
 word-practice 58                # draw card 58 by page number
 word-practice focal             # draw by word
 ```
+
+### How a draw works
+
+All three typing engines draw **uniformly at random** from the whole pool, and
+nothing is consumed: the same topic can come up twice in a row. A run therefore
+depends on nothing you did before it. Deleting the state file never changes what
+comes up next.
+
+The line under the text, `practised 27 / 159`, is coverage, not a countdown. It
+records how many distinct items you have typed at least once — for the GRE tool
+this comes from `history.jsonl`; for the other two a small ledger keeps the
+flags. That ledger is display only: it never steers the draw.
+
+`word-practice` works differently on purpose: it walks a shuffled deck and does
+not repeat a card until every one has been seen.
 
 ### What it looks like
 

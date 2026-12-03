@@ -5,7 +5,7 @@ set -euo pipefail
 #
 # Each module is self-contained: gre-issue/, digest/ and eslpod/ hold their
 # engine, their own paths.py and local_config.py, and their data; the flashcard
-# deck lives in word-practice/. A launcher in <module>/bin/ resolves its own
+# deck lives in word/. A launcher in <module>/bin/ resolves its own
 # location with readlink -f, so these are symlinks rather than copies: editing
 # the file in the repository is what you are editing, and git keeps tracking it.
 #
@@ -51,7 +51,7 @@ link() {
 link "$root/gre-issue/bin/gre-issue-practice"
 link "$root/digest/bin/digest-practice"
 link "$root/eslpod/bin/eslpod-practice"
-link "$root/word-practice/bin/word-practice"
+link "$root/word/bin/word-practice"
 
 case ":$PATH:" in
   *":$bin:"*) ;;

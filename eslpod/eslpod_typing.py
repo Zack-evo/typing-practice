@@ -403,6 +403,27 @@ def load_articles() -> list[dict]:
     return [json.loads(ln) for ln in DB_PATH.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
+def load_seen() -> set[str]:
+    """Flags already typed, used only for the coverage line.
+
+    The draw itself is pure random and remembers nothing: this ledger exists so
+    the episode can say 'practised 12 / 1077'. It never steers the draw.
+    """
+    if not STATE_PATH.exists():
+        return set()
+    try:
+        raw = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, ValueError):
+        return set()
+    if isinstance(raw, dict) and isinstance(raw.get("seen"), list):
+        return {str(s) for s in raw["seen"]}
+    return set()          # old queue format records order, not coverage
+
+
+def save_seen(seen: set[str]) -> None:
+    STATE_PATH.write_text(json.dumps({"seen": sorted(seen)}), encoding="utf-8")
+
+
 def show(a: dict, remaining: str | None = None) -> None:
     print()
     print(f"ESL Podcast {a.get('flag', '')}")
@@ -431,25 +452,16 @@ def cmd_next(flag: str | None = None) -> int:
         show(a)
         return 0
 
-    queue = []
-    if STATE_PATH.exists():
-        try:
-            queue = json.loads(STATE_PATH.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, ValueError):
-            queue = []
-    if not queue:
-        queue = list(range(len(articles)))
-        random.shuffle(queue)
-
-    idx = queue.pop(0)
-    STATE_PATH.write_text(json.dumps(queue), encoding="utf-8")
-
+    # Pure random: every draw is independent, so an episode can repeat. Nothing
+    # is consumed, so there is no deck and no queue.
+    idx = random.randrange(len(articles))
     a = articles[idx]
+    seen = load_seen()
+    seen.add(str(a.get("flag") or idx))
+    save_seen(seen)
+
     CACHE_PATH.write_text(a["text"] + "\n", encoding="utf-8")
-    remaining = f"Remaining: {len(queue)} / {len(articles)}"
-    if not queue:
-        remaining += "\nDeck finished - next draw reshuffles."
-    show(a, remaining)
+    show(a, f"practised {len(seen)} / {len(articles)}")
     return 0
 
 

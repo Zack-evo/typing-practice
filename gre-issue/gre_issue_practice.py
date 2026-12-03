@@ -11,7 +11,7 @@ Subcommands:
     report           Write this user's practice report and print its path.
     help             Show help.
 
-Pass -u NAME / --user NAME (or set GRE_USER) to keep a separate deck and
+Pass -u NAME / --user NAME (or set GRE_USER) to keep a separate history and
 practice report per person. Without it the login name is used, so ordinary
 single-user runs behave exactly as before.
 
@@ -52,8 +52,8 @@ CACHE_PATH = paths.ensure(paths.cache_dir(APP) / "typetest_gre.txt")
 STATE_DIR = paths.ensure_dir(paths.state_dir(APP))
 REPORT_ROOT = paths.report_dir(APP)
 
-# The account that owned the deck before per-user separation existed. Its old
-# state file is adopted on first run so the in-progress queue is not lost.
+# The account that owned the history before per-user separation existed. Its
+# old state file is adopted on first run so the stance memory is not lost.
 OWNER = os.environ.get("USER") or "zack"
 CURRENT_USER = os.environ.get("GRE_USER") or OWNER
 
@@ -89,7 +89,7 @@ def user_slug(user: str) -> str:
     """Filesystem-safe user name; never empty.
 
     Lowercased on purpose: '-u Zack' and '-u zack' must not become two different
-    people with two decks and two reports.
+    people with two histories and two reports.
     """
     u = re.sub(r"[^a-z0-9._-]", "_", str(user).strip().lower())[:32].strip("._-")
     if u:
@@ -317,7 +317,7 @@ def load_topics() -> list[dict]:
 
 
 # Parsing the essay file costs ~2.5 s (478 records, 1.5 MB), and is_demo() is
-# called once per queue entry, so an uncached loader turned every draw into a
+# called once per essay, so an uncached loader turned every draw into a
 # three-second wait. Cache on (path, mtime, size) so it is parsed once per run
 # and still notices edits.
 _ESSAYS_CACHE: tuple | None = None
@@ -387,32 +387,30 @@ def read_session() -> dict | None:
 
 
 def load_state() -> dict:
-    """Deck state for this user. Tolerates the old bare-list format.
+    """Stance memory for this user: which pole Enter should load next.
 
-    On the first run after per-user separation the owner's old single-user state
-    file is adopted, so an in-progress queue survives the upgrade. Other users
-    start with a fresh deck.
+    Draws are pure random and consume nothing, so there is no queue any more.
+    Older files still carry a 'queue' key; it is ignored here and dropped the
+    next time the state is written.
     """
     p = state_path()
     if not p.exists() and user_slug(CURRENT_USER) == user_slug(OWNER) and legacy_state_path().exists():
         p = legacy_state_path()
     if not p.exists():
-        return {"queue": [], "last_default": "against"}
+        return {"last_default": "against"}
     try:
         raw = json.loads(p.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, ValueError):
-        return {"queue": [], "last_default": "against"}
-    if isinstance(raw, list):          # legacy: bare queue
-        return {"queue": raw, "last_default": "against"}
-    if not isinstance(raw, dict):
-        return {"queue": [], "last_default": "against"}
-    raw.setdefault("queue", [])
-    raw.setdefault("last_default", "against")
-    return raw
+        return {"last_default": "against"}
+    if not isinstance(raw, dict):          # legacy: bare queue, nothing to keep
+        return {"last_default": "against"}
+    return {"last_default": raw.get("last_default", "against")}
 
 
 def save_state(state: dict) -> None:
-    state_path().write_text(json.dumps(state), encoding="utf-8")
+    state_path().write_text(
+        json.dumps({"last_default": state.get("last_default", "against")}),
+        encoding="utf-8")
 
 
 def pick_default(avail: list[str], state: dict) -> str:
@@ -764,17 +762,14 @@ def cmd_next(flag: str | None = None, with_menu: bool = False,
             return 1
     else:
         real = [k for k in essays if not is_demo(k)]
-        queue: list[str] = [k for k in state["queue"] if k in essays and not is_demo(k)]
-        if not queue:
-            # Reshuffle must also exclude the demonstration, or 000 would come up
-            # as an ordinary draw once the deck wraps.
-            queue = sorted(real)
-            random.shuffle(queue)
-        flag = queue.pop(0)
-        state["queue"] = queue
-        remaining = f"Remaining: {len(queue)} / {len(real)}"
-        if not queue:
-            remaining += "\nDeck finished - next draw reshuffles."
+        # Pure random: every draw is independent, so any topic can come up again
+        # straight away. Nothing is consumed, so there is no deck to exhaust and
+        # no queue to persist.
+        flag = random.choice(real)
+        seen = {e.get("flag") for e in read_history()
+                if e.get("event") == "draw" and not is_demo(e.get("flag"))}
+        seen.add(flag)
+        remaining = f"practised {len(seen)} / {len(real)}"
 
     by_stance = essays[flag]
     avail = ordered_stances(by_stance)
@@ -973,8 +968,8 @@ Usage:
 
   -u NAME / --user NAME       practise as NAME
 
-Each user gets a separate deck and a separate practice report. Without -u the
-login name is used, so a single-user run behaves as it always did.
+Each user gets a separate history and a separate practice report. Without -u
+the login name is used, so a single-user run behaves as it always did.
 
 Reports live under the report directory, in a folder per user:
   <reports>/<user>/
