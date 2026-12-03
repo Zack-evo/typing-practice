@@ -896,7 +896,7 @@ def cmd_preview(key: str) -> int:
 def cmd_list() -> int:
     topics = load_topics()
     if not topics:
-        print("No topics. Run: python3 gre_issue_practice.py build", file=sys.stderr)
+        print("No topics. Run: python3 gre-issue/gre_issue_practice.py build", file=sys.stderr)
         return 1
     essays = load_essays()
     marks = {"for": "F", "against": "A", "balanced": "B", "demo": "D"}

@@ -201,9 +201,9 @@ drops straight into a two-paragraph typing test. It is recorded under the
 Or call the engines directly, which is what the launchers do:
 
 ```sh
-python3 gre_issue_practice.py help
-python3 digest_typing.py -l
-python3 eslpod_typing.py cache-path    # where the draw writes its text
+python3 gre-issue/gre_issue_practice.py help
+python3 digest/digest_typing.py -l
+python3 eslpod/eslpod_typing.py cache-path    # where the draw writes its text
 ```
 
 The GRE launcher shows a stance menu after drawing: preview the for, against or
@@ -214,17 +214,17 @@ balanced essay, then press Enter to type whichever is loaded.
 `build` re-parses the source PDFs. It needs `pdftotext` from poppler-utils.
 
 ```sh
-python3 gre_issue_practice.py build     # pools + topics from the ETS PDF
-python3 digest_typing.py build         # from your English Digest PDFs
-python3 eslpod_typing.py build         # from your Learning Guide PDFs
+python3 gre-issue/gre_issue_practice.py build     # pools + topics from the ETS PDF
+python3 digest/digest_typing.py build         # from your English Digest PDFs
+python3 eslpod/eslpod_typing.py build         # from your Learning Guide PDFs
 ```
 
 The digest and eslpod engines need to know where your PDFs are, since they
 cannot be shipped:
 
 ```sh
-DIGEST_SRC="/path/to/English Digest" python3 digest_typing.py build
-ESLPOD_SRC="/path/to/ESL Podcast Learning Guide" python3 eslpod_typing.py build
+DIGEST_SRC="/path/to/English Digest" python3 digest/digest_typing.py build
+ESLPOD_SRC="/path/to/ESL Podcast Learning Guide" python3 eslpod/eslpod_typing.py build
 ```
 
 or set `DIGEST_SRC` / `ESLPOD_SRC` in `local_config.py`. Without one you get a

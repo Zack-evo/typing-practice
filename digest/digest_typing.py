@@ -459,7 +459,7 @@ def show_article(a: dict, remaining: str | None = None) -> None:
 
 def cmd_next(flag: str | None = None) -> int:
     if not DB_PATH.exists():
-        print("No database yet. Run: python3 digest_typing.py build", file=sys.stderr)
+        print("No database yet. Run: python3 digest/digest_typing.py build", file=sys.stderr)
         return 1
     articles = load_articles()
     if not articles:
@@ -499,7 +499,7 @@ def _unit_sort_key(unit: str) -> tuple[int, int]:
 
 def cmd_list() -> int:
     if not DB_PATH.exists():
-        print("No database yet. Run: python3 digest_typing.py build", file=sys.stderr)
+        print("No database yet. Run: python3 digest/digest_typing.py build", file=sys.stderr)
         return 1
     articles = load_articles()
     if not articles:

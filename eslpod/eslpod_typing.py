@@ -435,7 +435,7 @@ def show(a: dict, remaining: str | None = None) -> None:
 
 def cmd_next(flag: str | None = None) -> int:
     if not DB_PATH.exists():
-        print("No database yet. Run: python3 eslpod_typing.py build", file=sys.stderr)
+        print("No database yet. Run: python3 eslpod/eslpod_typing.py build", file=sys.stderr)
         return 1
     articles = load_articles()
     if not articles:
