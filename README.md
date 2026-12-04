@@ -11,7 +11,7 @@ kitty, and types its example sentences.
 | `gre_issue_practice.py` | ETS "Analyze an Issue" pool — 159 topics, 477 model essays | 3-digit topic number, `000` is a demo |
 | `digest_typing.py` | English Digest PDFs — 134 articles | source filename stem |
 | `eslpod_typing.py` | ESL Podcast Learning Guides — 1,077 episodes | 4-digit episode number |
-| `word/bin/word-practice` | Flashcard deck PDF — one card per page | page number or word |
+| `word/bin/word-practice` | Flashcard decks — one PDF per deck, one card per page | `-c DECK`, `-w WORD`, or a page number |
 
 Only the GRE tool works straight from a clone: its databases ship with the
 repository. The other two extract text from copyrighted publications that you
@@ -138,9 +138,10 @@ gre-issue-practice -u alice     # keep a separate history and report
 digest-practice                 # draw an article
 digest-practice 2604u01         # draw a specific article
 eslpod-practice 0019            # draw episode 19
-word-practice                   # draw a flashcard, show it in kitty, then type it
-word-practice 58                # draw card 58 by page number
-word-practice focal             # draw by word
+word-practice                   # draw a deck at random, then a flashcard in it
+word-practice -c card02         # draw from card02 specifically
+word-practice -c card02 -w focal # practise that word
+word-practice -l                # list the decks; -c DECK -wl lists its words
 ```
 
 ### How a draw works
@@ -155,8 +156,10 @@ records how many distinct items you have typed at least once — for the GRE too
 this comes from `history.jsonl`; for the other two a small ledger keeps the
 flags. That ledger is display only: it never steers the draw.
 
-`word-practice` works differently on purpose: it walks a shuffled deck and does
-not repeat a card until every one has been seen.
+`word-practice` works differently on purpose: it walks each deck in a shuffled
+order and does not repeat a card until that deck has been seen. Several decks
+may share `flashcards/`; with no flag it picks a deck at random first, then a
+card from it.
 
 ### What it looks like
 

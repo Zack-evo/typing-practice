@@ -3,11 +3,13 @@
 Draw a random card from a flashcard deck, look at it in the terminal, then type
 its example sentences.
 
-The deck is `flashcards/20261111flashcard.pdf` — one card per page, one word per
-card, pages in wordlist order. The PDF is **not tracked** (the repository ignores
-`*.pdf`); put your own copy at that path, or point `WORD_DECK` at one elsewhere. The engine indexes it once (page N is the N-th
-word), draws without repeating until the deck is exhausted, renders the page to
-PNG and hands it to kitty's `icat`; press Enter and the examples load into `tt`.
+The decks live in `flashcards/` — the **collection**. Each `*.pdf` in it is one
+**deck** (`card01`, `card02`, ...), one card per page, pages in wordlist order.
+The PDFs are **not tracked** (the repository ignores `*.pdf`); put your own
+copies there, or point `WORD_DECK_DIR` at a collection elsewhere. The engine
+indexes each deck once (page N is its N-th word), draws a deck at random when
+no `-c` is given and then a card from it, renders the page to PNG and hands it
+to kitty's `icat`; press Enter and the examples load into `tt`.
 
 ![A card in kitty: bonesetting, its pronunciation, meaning and five example sentences, and the prompt to start typing](../images/word-card.png)
 
@@ -32,29 +34,49 @@ the file in the repository is what you are editing.
 
 ## Usage
 
+Three words, used the way flashcard software uses them:
+
+| term | here |
+|---|---|
+| **collection** | the folder of decks, `flashcards/` |
+| **deck** | one PDF in it — `card01.pdf`, `card02.pdf`, ... |
+| **card** | one page of a deck, i.e. one word |
+
+A deck is any `*.pdf` in `flashcards/`; the name is its filename stem. Adding
+`card03.pdf` is all it takes to join the collection.
+
 ```sh
-word-practice            # draw a random card (deck order is shuffled, no repeats)
-word-practice 58         # draw card 58 (the PDF page number)
-word-practice focal      # draw by word
-word-practice -l         # every word in a terminal-width grid (one per line when piped)
-word-practice -L         # table: page, word, pronunciation
-word-practice -w WORD    # draw by word, even if it collides with a command name
-word-practice -s         # how much of the deck has been drawn
-word-practice build      # re-index after replacing the PDF
-word-practice -h         # help
+word-practice                        # pick a deck at random, then draw a card in it
+word-practice -c card02              # draw a card from card02
+word-practice -c card02 -w conjugate # practise that word
+word-practice -w conjugate           # same, searching every deck
+word-practice … 58                   # a page number works too, when unambiguous
+
+word-practice -l                     # the decks in the collection
+word-practice -c card02 -wl          # every word in card02
+word-practice -c card02 -L           # table: page, word, pronunciation
+word-practice -s                     # progress per deck, plus a total
+word-practice build                  # re-index every deck (-c DECK for one)
+word-practice -h                     # help
 ```
 
-Multi-word entries keep their spaces in the list; quote them on the command
-line (`word-practice 'draw to a close'`). `-l` lays the list out in columns on
-a terminal, but falls back to one word per line when its output is piped or
-captured, so `shuf -n1` and `$(word-practice -l)` keep working.
+`-l` and `-wl` differ only when no deck is named: `-l` alone lists the decks,
+while `-wl` always names words. With `-c` the two are synonyms, so
+`-c card02 -l` lists card02's words.
 
-The first run indexes the PDF automatically (`data/words.json`). Drawing prints
-the word and its NAmE pronunciation, shows the card, then waits:
+Multi-word entries keep their spaces; quote them on the command line
+(`word-practice -w 'draw to a close'`). Word lists are laid out in columns on
+a terminal, but fall back to one word per line when piped or captured, so
+`shuf -n1` and `$(word-practice -c card01 -wl)` keep working.
+
+Each deck walks its own shuffled order and remembers its own position, so
+switching decks resumes each one where you left it and no card repeats until
+that deck is exhausted. The first run indexes each deck into `data/index/`.
+Drawing prints the word, its NAmE pronunciation and which deck it came from:
 
 ```
 focal  [ˈfoʊkəl]
-card 58/79  ·  20261111flashcard.pdf
+card 58/135  ·  card01
 
 (picture drawn here in kitty)
 
@@ -71,9 +93,9 @@ review.
 
 | piece | location |
 |---|---|
-| deck | `flashcards/20261111flashcard.pdf` (not committed) |
-| card index | `data/words.json`, built from the PDF text |
-| deck pointer, history | `$XDG_STATE_HOME/word-practice/` |
+| collection | `flashcards/*.pdf`, one deck per file (not committed) |
+| card index | `data/index/<deck>.json`, built from that deck's text |
+| deck pointers, history | `$XDG_STATE_HOME/word-practice/` |
 | typing buffer, card image | `$XDG_CACHE_HOME/word-practice/` |
 
 - **Indexing** — `pdftotext -layout` once, then split on page breaks. The first
@@ -94,16 +116,19 @@ review.
   exit. N is the terminal width minus a 4-cell gutter, measured after the font
   change, so the text uses the frame instead of wrapping early.
 
-## Changing the deck
+## Changing or adding a deck
 
-Replace `flashcards/20261111flashcard.pdf`, then:
+Drop a new PDF in `flashcards/` as `card03.pdf`, or replace an existing one,
+then:
 
 ```sh
-word-practice build
+word-practice build            # every deck
+word-practice -c card03 build  # just one
 ```
 
 Cards are identified by page, so a deck with a different word order is picked up
-automatically; the deck pointer also resets when the page set changes.
+automatically; that deck's pointer also resets when its page set changes. Other
+decks are untouched.
 
 ## Limitations
 

@@ -3,15 +3,20 @@ set -euo pipefail
 
 # Word-practice — draw a flashcard, look at it, then type its example sentences.
 #
-# Usage:
-#   word-practice            draw a random card (no repeats until the deck is done)
-#   word-practice 58         draw card 58 (page number in the PDF)
-#   word-practice focal      draw by word
-#   word-practice -l         list every card: page, word, pronunciation
-#   word-practice -s         how many cards have been drawn so far
-#   word-practice build      re-index the PDF (after replacing the deck)
-#   word-practice -h         show help
+# Vocabulary: the collection is the folder of decks (flashcards/), a deck is one
+# PDF in it (card01, card02, ...), a card is one page of a deck, i.e. one word.
 #
+# Usage:
+#   word-practice                       draw a deck at random, then a card in it
+#   word-practice -c card02             draw a card from card02
+#   word-practice -l                    list the decks in the collection
+#   word-practice -c card02 -wl         list every word in card02
+#   word-practice -c card02 -w WORD     practise that word's card
+#   word-practice -w WORD               same, searching every deck
+#   word-practice -c card02 -L          table: page, word, pronunciation
+#   word-practice -s                    how much of each deck has been drawn
+#   word-practice -c card02 build       re-index that deck
+
 # The card is drawn as an image in kitty (kitty +kitten icat); outside kitty the
 # word and its page are printed instead. Press Enter to start typing the example
 # sentences with tt.
@@ -20,15 +25,32 @@ set -euo pipefail
 # live anywhere and be linked onto PATH from ~/.local/bin.
 here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 py="$here/../word_practice.py"
-args=("$@")
-first="${args[0]:-}"
 
-case "$first" in
-  -l|--list|list)   python3 "$py" list; exit 0 ;;
-  -L|--long)        python3 "$py" list --long; exit 0 ;;
-  -s|--stats|stats) python3 "$py" stats; exit 0 ;;
-  -h|--help|help)   python3 "$py" help; exit 0 ;;
-  build|index)      python3 "$py" build; exit 0 ;;
+# Decide whether this invocation draws a card or only reports.
+# -c and -w take a value, so the word after them is skipped; otherwise a word
+# literally named "build" or "list" would be mistaken for a subcommand.
+mode=draw
+i=0
+args=("$@")
+while (( i < ${#args[@]} )); do
+  a=${args[i]}
+  case "$a" in
+    -c|--cards|--deck|-w|--word) (( i += 2 )); continue ;;
+    -h|--help)      mode=help ;;
+    -l|--list)      mode=list ;;
+    -wl|--words)    mode=list ;;
+    -L|--long)      mode=table ;;
+    -s|--stats)     mode=report ;;
+    build|index)    mode=report ;;
+    decks|stats|words|table|cache-path|paths) mode=report ;;
+    help)           mode=help ;;
+  esac
+  (( i += 1 ))
+done
+
+case "$mode" in
+  help)   python3 "$py" help; exit 0 ;;
+  list|table|report) python3 "$py" "$@"; exit 0 ;;
 esac
 
 # Font IPC only works inside kitty. Outside it, `kitty @` can block forever
@@ -43,7 +65,7 @@ font_set() {
 draw_out=$(python3 "$py" next --prep "${args[@]}") || exit $?
 
 prep_line=$(printf '%s\n' "$draw_out" | grep -a '^@@PREP' | tail -n1 || true)
-cache=""; image=""; word=""; page=""; total=""
+cache=""; image=""; word=""; ipa=""; page=""; total=""; deck=""
 if [ -n "$prep_line" ]; then
   body=${prep_line#@@PREP}
   body=${body#$'\t'}
@@ -56,7 +78,9 @@ if [ -n "$prep_line" ]; then
   ipa=${rest%%$'\t'*}
   rest=${rest#*$'\t'}
   page=${rest%%$'\t'*}
-  total=${rest#*$'\t'}
+  rest=${rest#*$'\t'}
+  total=${rest%%$'\t'*}
+  deck=${rest#*$'\t'}
 fi
 
 # Draw the card centred in the frame. icat fits the image inside the placement
@@ -124,7 +148,7 @@ if [ -n "${KITTY_WINDOW_ID:-}" ] && [ -n "$image" ] && [ -f "$image" ]; then
 else
   printf '%s\n' "$draw_out" | grep -av '^@@PREP' || true
   echo
-  echo "(picture: page $page of the deck — run inside kitty to see it)"
+  echo "(picture: card $page of $deck — run inside kitty to see it)"
   echo
   printf 'Press Enter to start typing %s... ' "${word:-the examples}"
   read -r || exit 0
@@ -167,8 +191,8 @@ if [ -n "${KITTY_WINDOW_ID:-}" ] && [ -n "$image" ] && [ -f "$image" ]; then
   clear 2>/dev/null || printf '\033[2J\033[H'
   place_card "$image" 4
   tput cup "$((rows - 2))" 0 2>/dev/null || printf '\n'
-  printf '%s  %s   card %s/%s · %ss\n' "$word" "$ipa" "$page" "$total" "$elapsed"
+  printf '%s  %s   card %s/%s of %s · %ss\n' "$word" "$ipa" "$page" "$total" "$deck" "$elapsed"
 else
   echo
-  printf 'practised %s (%s/%s) in %ss\n' "$word" "$page" "$total" "$elapsed"
+  printf 'practised %s (%s/%s of %s) in %ss\n' "$word" "$page" "$total" "$deck" "$elapsed"
 fi
