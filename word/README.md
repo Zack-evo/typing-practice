@@ -4,12 +4,16 @@ Draw a random card from a flashcard deck, look at it in the terminal, then type
 its example sentences.
 
 The decks live in `flashcards/` — the **collection**. Each `*.pdf` in it is one
-**deck** (`card01`, `card02`, ...), one card per page, pages in wordlist order.
-The PDFs are **not tracked** (the repository ignores `*.pdf`); put your own
-copies there, or point `WORD_DECK_DIR` at a collection elsewhere. The engine
+**deck** (`card01`, `card02`, `gre`, ...), one card per page, pages in wordlist
+order. The PDFs are **not tracked** (the repository ignores `*.pdf`); put your
+own copies there, or point `WORD_DECK_DIR` at a collection elsewhere. The engine
 indexes each deck once (page N is its N-th word), draws a deck at random when
 no `-c` is given and then a card from it, renders the page to PNG and hands it
 to kitty's `icat`; press Enter and the examples load into `tt`.
+
+Deck names are just filenames, so name them for what they are: `card01` and
+`card02` are body-text wordlists from books, `gre` is a GRE vocabulary deck.
+`word-practice -l` asks the collection itself what it holds.
 
 ![A card in kitty: bonesetting, its pronunciation, meaning and five example sentences, and the prompt to start typing](../images/word-card.png)
 
@@ -39,7 +43,7 @@ Three words, used the way flashcard software uses them:
 | term | here |
 |---|---|
 | **collection** | the folder of decks, `flashcards/` |
-| **deck** | one PDF in it — `card01.pdf`, `card02.pdf`, ... |
+| **deck** | one PDF in it — `card01.pdf`, `card02.pdf`, `gre.pdf`, ... |
 | **card** | one page of a deck, i.e. one word |
 
 A deck is any `*.pdf` in `flashcards/`; the name is its filename stem. Adding
@@ -47,6 +51,7 @@ A deck is any `*.pdf` in `flashcards/`; the name is its filename stem. Adding
 
 ```sh
 word-practice                        # pick a deck at random, then draw a card in it
+word-practice -c gre                 # draw a GRE vocabulary card
 word-practice -c card02              # draw a card from card02
 word-practice -c card02 -w conjugate # practise that word
 word-practice -w conjugate           # same, searching every deck

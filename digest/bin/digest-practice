@@ -10,7 +10,7 @@ set -euo pipefail
 #   digest-practice -h        show help
 #
 # Rebuild the article database after adding new months of PDFs:
-#   python3 ~/Projects/typing-practice/digest_typing.py build
+#   python3 ~/Projects/typing-practice/digest/digest_typing.py build
 
 # Resolve this script's real location, following symlinks, so the repository
 # can live anywhere and be linked onto PATH from ~/.local/bin.

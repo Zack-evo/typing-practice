@@ -1,36 +1,35 @@
 # Typing practice engines
 
-Three small Python scripts that turn reading material into typing practice, plus
-a flashcard subproject (`word/`). Each engine draws a passage, writes it
-to a cache file, and prints its title; you then type it with a terminal typing
-tutor and log the result. `word-practice` draws a card, shows it as an image in
-kitty, and types its example sentences.
+Four small Python programs that turn reading material into typing practice. Each
+draws a passage, writes it to a cache file and prints its title; you then type
+it with a terminal typing tutor and log the result.
 
-| Script | Draws from | Flag |
-|---|---|---|
-| `gre_issue_practice.py` | ETS "Analyze an Issue" pool — 159 topics, 477 model essays | 3-digit topic number, `000` is a demo |
-| `digest_typing.py` | English Digest PDFs — 134 articles | source filename stem |
-| `eslpod_typing.py` | ESL Podcast Learning Guides — 1,077 episodes | 4-digit episode number |
-| `word/bin/word-practice` | Flashcard decks — one PDF per deck, one card per page | `-c DECK`, `-w WORD`, or a page number |
+| command | module | draws from | README |
+|---|---|---|---|
+| `gre-issue-practice` | `gre-issue/` | ETS "Analyze an Issue" pool — 159 topics, 477 model essays | [gre-issue](gre-issue/README.md) |
+| `digest-practice` | `digest/` | English Digest articles, built from your PDFs (134 here) | [digest](digest/README.md) |
+| `eslpod-practice` | `eslpod/` | ESL Podcast Learning Guides, built from your PDFs (1,077 here) | [eslpod](eslpod/README.md) |
+| `word-practice` | `word/` | Flashcard decks — one PDF per deck, one word per card | [word](word/README.md) |
 
-Only the GRE tool works straight from a clone: its databases ship with the
-repository. The other two extract text from copyrighted publications that you
-supply yourself, so their databases are **deliberately not published** — build
-them locally from your own copies.
+Only `gre-issue` works straight from a clone: its databases ship with it. The
+other two typing engines extract text from copyrighted publications you supply
+yourself, so their databases are **deliberately not published** — build them
+locally from your own copies. `word-practice` needs your deck PDFs for the same
+reason.
 
 > **Two databases are published, two are not.**
 >
 > | file | published? | why |
 > |---|---|---|
-> | `data/gre_issue_pool.jsonl` | yes | ETS's publicly published topic pool; attributed in [NOTICE](NOTICE) |
-> | `data/gre_issue_essays.jsonl` | yes | 477 essays written for this project, CC BY 4.0 |
-> | `data/english_digest_articles.jsonl` | **no** | article text from English Digest, a copyrighted commercial publication |
-> | `data/eslpod_articles.jsonl` | **no** | dialogue text from the ESL Podcast Learning Guides, a copyrighted commercial publication |
+> | `gre-issue/data/gre_issue_pool.jsonl` | yes | ETS's publicly published topic pool; attributed in [NOTICE](NOTICE) |
+> | `gre-issue/data/gre_issue_essays.jsonl` | yes | 477 essays written for this project, CC BY 4.0 |
+> | `digest/data/english_digest_articles.jsonl` | **no** | article text from English Digest, a copyrighted commercial publication |
+> | `eslpod/data/eslpod_articles.jsonl` | **no** | dialogue text from the ESL Podcast Learning Guides, a copyrighted commercial publication |
 >
 > The two excluded files are listed in `.gitignore`. Redistributing their
 > contents would infringe copyright, so they never enter this repository — not
-> in a commit, not in a release. Build them on your own machine; the engine
-> reads them from `data/` like any other file.
+> in a commit, not in a release. Build them on your own machine; the engines
+> read them from their module's `data/` like any other file.
 
 ## Install
 
@@ -48,8 +47,8 @@ argument to link somewhere else.
 ## Layout
 
 Every module is self-contained: its engine, its own copy of `paths.py`, its own
-git-ignored `local_config.py`, its launcher and its databases all sit together.
-Moving or removing one module never touches another.
+git-ignored `local_config.py`, its launcher, its databases and its README all
+sit together. Moving or removing one module never touches another.
 
 ```
 typing-practice/
@@ -58,6 +57,7 @@ typing-practice/
     paths.py                portable path resolution for this module
     local_config.py         optional, git-ignored, per machine
     bin/gre-issue-practice  launcher, linked onto PATH by install.sh
+    README.md
     data/
       gre_issue_pool.jsonl      published
       gre_issue_essays.jsonl    published (CC BY 4.0)
@@ -66,22 +66,26 @@ typing-practice/
     paths.py
     local_config.py
     bin/digest-practice
+    README.md
     data/english_digest_articles.jsonl   local only, built from your PDFs
   eslpod/                 ESL Podcast Learning Guides
     eslpod_typing.py
     paths.py
     local_config.py
     bin/eslpod-practice
+    README.md
     data/eslpod_articles.jsonl           local only, built from your PDFs
-  word/                    flashcard subproject (own engine, deck and README)
+  word/                   flashcards
     word_practice.py
     bin/word-practice
-    flashcards/           the deck PDF, git-ignored
+    README.md
+    flashcards/           the collection: one PDF per deck, git-ignored
+    data/index/           one card index per deck, git-ignored
+  images/                 screenshots used by this README
 ```
 
 `paths.py` is duplicated per module on purpose: that is what makes a module
 self-contained. If you change the resolution rules, change all three copies.
-
 
 ## Where files live
 
@@ -98,8 +102,8 @@ anywhere. `paths.py` resolves three directories:
 `eslpod-practice`), so the three keep separate state.
 
 State and caches are disposable: deleting them costs you the coverage count and
-the scratch file, nothing else. Reports for the GRE tool go under the data
-directory, in `<app>/reports/<user>/`.
+the scratch file, nothing else. GRE reports are the exception — they live under
+`$XDG_DATA_HOME/gre-issue-practice/reports/<user>/`.
 
 To pin any of these on one machine without touching tracked code, create
 `local_config.py` beside that module's `paths.py` — `gre-issue/local_config.py`,
@@ -127,26 +131,31 @@ its own arrangement.
 ```sh
 gre-issue-practice              # draw a random topic
 gre-issue-practice 116          # draw a specific topic by flag
+gre-issue-practice 000          # the demo: straight into typing, no menu
 gre-issue-practice -l           # list every topic (F=for A=against B=balanced)
 gre-issue-practice -c           # check every paragraph fits one 18 pt screen
 gre-issue-practice -s           # how many topics have for/against pairs
 gre-issue-practice -r           # rebuild this user's practice report
-gre-issue-practice 000          # the demo: two paragraphs, straight into typing
-gre-issue-practice -h           # show help
 gre-issue-practice -u alice     # keep a separate history and report
 
 digest-practice                 # draw an article
 digest-practice 2604u01         # draw a specific article
+digest-practice -l              # every article with its flag
+
+eslpod-practice                 # draw an episode
 eslpod-practice 0019            # draw episode 19
+
 word-practice                   # draw a deck at random, then a flashcard in it
-word-practice -c card02         # draw from card02 specifically
+word-practice -c gre            # draw from the GRE vocabulary deck
 word-practice -c card02 -w focal # practise that word
 word-practice -l                # list the decks; -c DECK -wl lists its words
 ```
 
+Each module's README covers its own flags, output and file layout in full.
+
 ### How a draw works
 
-All three typing engines draw **uniformly at random** from the whole pool, and
+The three typing engines draw **uniformly at random** from the whole pool, and
 nothing is consumed: the same topic can come up twice in a row. A run therefore
 depends on nothing you did before it. Deleting the state file never changes what
 comes up next.
@@ -207,19 +216,20 @@ Or call the engines directly, which is what the launchers do:
 python3 gre-issue/gre_issue_practice.py help
 python3 digest/digest_typing.py -l
 python3 eslpod/eslpod_typing.py cache-path    # where the draw writes its text
+python3 word/word_practice.py decks
 ```
-
-The GRE launcher shows a stance menu after drawing: preview the for, against or
-balanced essay, then press Enter to type whichever is loaded.
 
 ## Building the databases
 
 `build` re-parses the source PDFs. It needs `pdftotext` from poppler-utils.
+Only `gre-issue` ships usable data; the other two need one build before their
+first draw.
 
 ```sh
-python3 gre-issue/gre_issue_practice.py build     # pools + topics from the ETS PDF
-python3 digest/digest_typing.py build         # from your English Digest PDFs
-python3 eslpod/eslpod_typing.py build         # from your Learning Guide PDFs
+python3 gre-issue/gre_issue_practice.py build  # topics from the ETS PDF
+python3 digest/digest_typing.py build          # from your English Digest PDFs
+python3 eslpod/eslpod_typing.py build          # from your Learning Guide PDFs
+word-practice build                            # index every flashcard deck
 ```
 
 The digest and eslpod engines need to know where your PDFs are, since they
@@ -243,23 +253,26 @@ message naming the variable rather than a stack trace.
 ## Data and licensing
 
 - **Code** — MIT, see [LICENSE](LICENSE).
-- **`data/gre_issue_essays.jsonl`** — 477 model essays written for this
-  project, licensed CC BY 4.0. See [LICENSE-ESSAYS](LICENSE-ESSAYS).
-- **`data/gre_issue_pool.jsonl`** — the 159 topic statements from ETS's
-  publicly published issue pool. See [NOTICE](NOTICE) for attribution and the
-  statement that ETS does not endorse this project.
-- **`data/english_digest_articles.jsonl`** — **not published.** Contains
+- **`gre-issue/data/gre_issue_essays.jsonl`** — 477 model essays written for
+  this project, licensed CC BY 4.0. See [LICENSE-ESSAYS](LICENSE-ESSAYS).
+- **`gre-issue/data/gre_issue_pool.jsonl`** — the 159 topic statements from
+  ETS's publicly published issue pool. See [NOTICE](NOTICE) for attribution and
+  the statement that ETS does not endorse this project.
+- **`digest/data/english_digest_articles.jsonl`** — **not published.** Contains
   article text extracted from English Digest, which is a copyrighted
   commercial publication. Including it here would be copyright infringement,
   so the file is git-ignored by name and built only on the user's own machine
   from PDFs they already own.
-- **`data/eslpod_articles.jsonl`** — **not published**, for the same reason:
-  the ESL Podcast Learning Guides are a copyrighted commercial publication.
-  Dialogue text extracted from them stays local.
+- **`eslpod/data/eslpod_articles.jsonl`** — **not published**, for the same
+  reason: the ESL Podcast Learning Guides are a copyrighted commercial
+  publication. Dialogue text extracted from them stays local.
+- **`word/flashcards/*.pdf`** — **not published.** Your own deck PDFs, ignored
+  by extension.
 
 If you clone this repository, you get the code and the two GRE databases. To
-use the English Digest or ESL Podcast engines you must supply your own source
-PDFs and run `build`; the resulting files remain yours and are never committed.
+use the English Digest, ESL Podcast or flashcard engines you must supply your
+own source PDFs and run `build`; the resulting files remain yours and are never
+committed.
 
 ## Terminal width
 
@@ -285,3 +298,5 @@ GRE_RAW=1 gre-issue-practice 116
 - `digest-practice` and `eslpod-practice` do not pass a width to `tt`, so their
   typing line length follows `tt`'s default rather than the terminal. The GRE
   launcher computes one from `tput cols`; the other two should do the same.
+- `eslpod-practice` has no list flag, unlike the other three. With 1,077
+  episodes a list is not something you scan, but the asymmetry is real.
