@@ -81,7 +81,7 @@ typing-practice/
     README.md
     flashcards/           the collection: one PDF per deck, git-ignored
     data/index/           one card index per deck, git-ignored
-  images/                 screenshots used by this README
+  images/                 screenshots used by this README and the module READMEs
 ```
 
 `paths.py` is duplicated per module on purpose: that is what makes a module
@@ -191,6 +191,11 @@ A `word-practice` card is different: the deck page is rendered to PNG and drawn
 into kitty, with the prompt waiting below it.
 
 ![A word-practice card showing gunnery, its pronunciation, two senses, five example sentences and a picture, with 'Press Enter to start typing' below](images/word-card.png)
+
+To see what a deck holds before drawing from it, `-c DECK -l` lays its words out
+in columns — `card02` here, then the 1,000-word `gre` deck:
+
+![Two word lists: card02's 79 words and gre's 1000 words laid out in terminal-width columns](images/word-wordlist.png)
 
 ### The interactive menu
 

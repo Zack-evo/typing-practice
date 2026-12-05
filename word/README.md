@@ -74,6 +74,8 @@ Multi-word entries keep their spaces; quote them on the command line
 a terminal, but fall back to one word per line when piped or captured, so
 `shuf -n1` and `$(word-practice -c card01 -wl)` keep working.
 
+![Two decks' word lists: card02 and the 1000-word gre deck, laid out in columns](../images/word-wordlist.png)
+
 Each deck walks its own shuffled order and remembers its own position, so
 switching decks resumes each one where you left it and no card repeats until
 that deck is exhausted. The first run indexes each deck into `data/index/`.
