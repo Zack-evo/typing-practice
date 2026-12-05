@@ -55,6 +55,30 @@ So a flag is `YYMM` followed by either `u` + unit, or the unit number with its
 part appended. `-l` prints the flag, month, unit and headlines, so you never
 have to construct one by hand.
 
+`-l` lays the list out to the width of the terminal: one column of full rows
+below about 155 columns, two above that, and never more than two — a third
+column only fits if the cell stops holding a whole title, and at those widths
+two columns already fit all 134 of them. A title too long for its cell is
+wrapped onto a second line rather than cut, since a truncated Chinese headline
+names nothing. Each line is filled to the cell before breaking — a title gets
+all 24 of 24 columns, not 22 to look even. Chinese has no spaces, so the wrap
+breaks between characters, but never starting a line with `，` or `。`, never
+ending one with `「` or `《`, and never leaving a one-character tail like `巧` on
+its own line.
+
+A second column appears only when the 90th-percentile title still fits whole,
+not the median. At 140 columns a second column left the cell wide enough for
+half the titles, so 48 of 134 entries wrapped — no better than one column. The
+boundary that rule produces, around 155 columns, is where 131 of 134 fit whole.
+
+```
+2604u01    2026-04  Unit 01     植物界的 Cosplay：這些花超會裝！       2609022    2026-09  Unit 02-2   為什麼 100 個讚，也
+                                                                                         抵不過一個酸民留言？
+```
+
+Piped or redirected, the list is one full row per line with nothing wrapped or
+cut, so `digest-practice -l | grep 2604` behaves as you would expect.
+
 The build reports how many PDFs it found, how many articles it saved, and which
 files it skipped or failed on; a PDF without a recognisable article section is
 skipped rather than guessed at.

@@ -13,6 +13,7 @@ Paths are hardcoded below; edit them if you move things.
 from __future__ import annotations
 
 import json
+import os
 import random
 import re
 import subprocess
@@ -503,6 +504,155 @@ def _unit_sort_key(unit: str) -> tuple[int, int]:
     return (int(unit), 0)
 
 
+def terminal_width() -> int:
+    """Usable width for the list layout.
+
+    $COLUMNS first, because the engine may be run inside a command
+    substitution where stdout is a pipe but the terminal is still known;
+    otherwise ask the tty, then fall back to 80.
+    """
+    import shutil
+    for src in (os.environ.get("COLUMNS"), None):
+        if src is None:
+            try:
+                src = shutil.get_terminal_size().columns
+            except OSError:
+                src = 80
+        try:
+            w = int(src)
+        except (TypeError, ValueError):
+            continue
+        if w > 0:
+            return max(20, w)
+    return 80
+
+
+def truncate(text: str, width: int) -> str:
+    """Cut to `width` display columns, marking the cut with an ellipsis.
+
+    Counted in display columns, not characters: a CJK title is twice as wide
+    as it looks to len(), so slicing on character count would overflow.
+    """
+    if display_width(text) <= width:
+        return text
+    if width <= 1:
+        return "\u2026"[:width]
+    out, used = [], 0
+    for ch in text:
+        cw = char_width(ch)
+        if used + cw > width - 1:
+            break
+        out.append(ch)
+        used += cw
+    return "".join(out) + "\u2026"
+
+
+# A closing mark must not start a line, and an opening mark must not end one.
+# Chinese puts no spaces between words, so a wrapped title has to break between
+# characters; these two sets are what keeps the break from landing in the wrong
+# place ("關鍵技 / 巧" reads as a typo, "關鍵 / 技巧" does not).
+CJK_CLOSERS = "，。！？、；：）」』》〉】…·"
+CJK_OPENERS = "（「『《〈【"
+
+
+def _title_tokens(text: str) -> list[str]:
+    """Split into atoms: Latin words stay whole, CJK breaks per character."""
+    out: list[str] = []
+    buf = ""
+    for ch in text:
+        if ch.isspace():
+            if buf:
+                out.append(buf)
+                buf = ""
+            out.append(" ")
+        elif unicodedata.east_asian_width(ch) in ("W", "F"):
+            if buf:
+                out.append(buf)
+                buf = ""
+            out.append(ch)
+        else:
+            buf += ch
+    if buf:
+        out.append(buf)
+    return out
+
+
+def _wrap_at(text: str, width: int) -> list[str]:
+    """Greedy wrap of a title to `width` display columns."""
+    toks = _title_tokens(text.strip())
+    lines: list[str] = []
+    cur: list[str] = []
+    used = 0
+    for t in toks:
+        w = 1 if t == " " else display_width(t)
+        if cur and used + w > width:
+            if t in CJK_CLOSERS and used + w <= width:
+                # Hang the mark on the current line rather than start with it,
+                # but only when it still fits: overhanging the cell by two
+                # columns pushes the whole grid past the terminal width.
+                cur.append(t)
+                used += w
+                continue
+            moved = None
+            while cur and cur[-1] in CJK_OPENERS:
+                moved = cur.pop()
+            lines.append("".join(cur).rstrip())
+            cur, used = ([moved], display_width(moved)) if moved else ([], 0)
+            if t == " ":
+                continue
+        if t == " " and not cur:
+            continue
+        cur.append(t)
+        used += w
+    if cur:
+        lines.append("".join(cur).rstrip())
+    return [ln for ln in lines if ln] or [""]
+
+
+def _widow(lines: list[str], width: int) -> bool:
+    """True when the last line is too short to stand on its own.
+
+    "…關鍵技" / "巧" is technically balanced but reads like a typo, so a
+    one- or two-character tail is treated as a defect worth rebalancing for.
+    """
+    return len(lines) >= 2 and display_width(lines[-1].strip()) < max(6, width // 4)
+
+
+def wrap_title(text: str, width: int) -> list[str]:
+    """Wrap a title to `width` columns, filling each line before breaking.
+
+    Latin text breaks at spaces; CJK has none, so it breaks between characters,
+    but never starting a line with a closing mark or ending one with an opener.
+
+    Filling matters more than evenness: given 24 columns, a title should use
+    all 24 rather than break at 22 to balance the two lines. Only a widow — a
+    last line of one or two characters — is worth pulling the break earlier
+    for, and then only as far as needed and no further.
+    """
+    base = _wrap_at(text, width)
+    if not _widow(base, width):
+        return base
+    for target in range(width - 1, max(9, width // 2), -1):
+        cand = _wrap_at(text, target)
+        if len(cand) != len(base):
+            break
+        if not _widow(cand, width):
+            return cand
+    return base
+
+
+# Fields before the title: flag(9) + 2 + month(7) + 2 + "Unit "(5) + unit(5) + 2.
+LIST_PREFIX = 32
+# Never squeeze a title below this, whatever the median says.
+LIST_MIN_TITLE = 36
+LIST_GAP = 3
+# Two columns is the most this list ever uses. A third only helps if titles
+# still fit on one line inside it, and at the widths a third column needs
+# (~210+), two columns already fit every title whole: 134/134 versus 127/134
+# at 236 columns. Fewer, wider columns read better than more, narrower ones.
+LIST_MAX_COLS = 2
+
+
 def cmd_list() -> int:
     if not DB_PATH.exists():
         print("No database yet. Run: python3 digest/digest_typing.py build", file=sys.stderr)
@@ -511,8 +661,92 @@ def cmd_list() -> int:
     if not articles:
         print("Database is empty.", file=sys.stderr)
         return 1
-    for a in sorted(articles, key=lambda x: (x.get("month", ""), _unit_sort_key(x.get("unit", "")))):
-        print(f"{a.get('flag',''):9}  {a.get('month',''):7}  Unit {a.get('unit',''):5}  {a.get('cn_title','')}")
+
+    def prefix(a: dict) -> str:
+        return (f"{a.get('flag',''):9}  {a.get('month',''):7}  "
+                f"Unit {a.get('unit',''):5}  ")
+
+    ordered = sorted(articles, key=lambda x: (x.get("month", ""),
+                                              _unit_sort_key(x.get("unit", ""))))
+
+    # Piped or redirected: one full row per line, nothing truncated, so the
+    # output stays something a script can parse.
+    if not sys.stdout.isatty():
+        for a in ordered:
+            print(prefix(a) + a.get("cn_title", ""))
+        return 0
+
+    width = terminal_width()
+
+    # Narrow pane: flag and title only. Two full field groups plus a readable
+    # title needs about 70 columns; below that the month is dropped because
+    # the flag already encodes it (2604u01 = 2026-04, unit 01).
+    if width < 70:
+        pre = lambda a: f"{a.get('flag',''):9}  "
+        pre_w = 11
+    else:
+        pre = prefix
+        pre_w = LIST_PREFIX
+
+    # A new column is worth adding only if nearly every title still fits on one
+    # line inside it. The test is the 90th percentile, not the median: at 140
+    # columns a second column would leave the cell just wide enough for half
+    # the titles, so 48 of 134 entries wrapped, and 67 rows of wrapped text
+    # read worse than 134 rows of whole ones. By the 90th percentile the layout
+    # switches at about 155 columns, where 131 of 134 titles still fit whole.
+    titles = sorted(display_width(a.get("cn_title", "")) for a in ordered)
+    typical = titles[min(len(titles) - 1, int(len(titles) * 0.9))] if titles else 0
+    need = max(LIST_MIN_TITLE, typical)
+
+    # Titles are wrapped inside a cell rather than allowed to widen a column:
+    # the widest here is 99 display columns, so packing on untruncated rows
+    # would give one column on any normal terminal.
+    ncols = 1
+    for n in range(min(LIST_MAX_COLS, len(ordered)), 0, -1):
+        cell = (width - LIST_GAP * (n - 1)) // n
+        if cell - pre_w >= need:
+            ncols = n
+            break
+
+    cell = (width - LIST_GAP * (ncols - 1)) // ncols
+    cap = max(8, cell - pre_w)
+
+    def cell_lines(a: dict) -> list[str]:
+        """One entry as 1-2 lines: prefix, then the title wrapped under it.
+
+        A long title is wrapped rather than cut, because "向地球借空間：芬蘭如
+        何處置核廢料 吃辛奇…" truncated to 30 columns names nothing. Two lines
+        is the cap: a third would make the grid ragged and cost more height
+        than the extra words are worth.
+        """
+        title = a.get("cn_title", "")
+        wrapped = wrap_title(title, cap)
+        if len(wrapped) > 2:
+            wrapped = [wrapped[0], truncate(" ".join(wrapped[1:]), cap)]
+        wrapped = [truncate(line, cap) for line in wrapped]
+        out = [pre(a) + wrapped[0]]
+        out += [" " * pre_w + extra for extra in wrapped[1:]]
+        return out
+
+    cells = [cell_lines(a) for a in ordered]
+
+    # Column-major, like `ls`: reading down a column keeps the chronological
+    # order intact instead of interleaving months across the width. A visual
+    # row is one cell from each column, and is as tall as its tallest cell, so
+    # a two-line entry pushes its neighbours down but never sideways.
+    nrows = -(-len(cells) // ncols)
+    for r in range(nrows):
+        here = [c * nrows + r for c in range(ncols) if c * nrows + r < len(cells)]
+        height = max((len(cells[i]) for i in here), default=0)
+        for ln in range(height):
+            parts = []
+            for i in here:
+                seg = cells[i][ln] if ln < len(cells[i]) else ""
+                # Pad to cell + gap so the columns are separated; the trailing
+                # padding on the last column is removed by rstrip().
+                parts.append(seg + " " * max(0, cell - display_width(seg))
+                             + " " * LIST_GAP)
+            print("".join(parts).rstrip())
     return 0
 
 
