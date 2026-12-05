@@ -81,7 +81,8 @@ typing-practice/
     README.md
     flashcards/           the collection: one PDF per deck, git-ignored
     data/index/           one card index per deck, git-ignored
-  images/                 screenshots used by this README and the module READMEs
+  images/                 screenshots and a short recording, used by this README
+                          and the module READMEs
 ```
 
 `paths.py` is duplicated per module on purpose: that is what makes a module
@@ -169,6 +170,15 @@ flags. That ledger is display only: it never steers the draw.
 order and does not repeat a card until that deck has been seen. Several decks
 may share `flashcards/`; with no flag it picks a deck at random first, then a
 card from it.
+
+### See it in action
+
+[![A terminal recording: word-practice -c card02 -l lists the deck, then -c card02 -w rote draws that card, then the sentence is typed](images/demo-poster.jpg)](images/demo.mp4)
+
+Eighteen seconds of `word-practice`, start to finish: list the deck, draw one
+word from it, then type that word's example sentence. Click the frame to play it
+— the recording is an MP4, which GitHub shows in its own player rather than
+inline in this page.
 
 ### What it looks like
 
