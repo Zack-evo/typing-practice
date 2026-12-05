@@ -31,6 +31,17 @@ reason.
 > in a commit, not in a release. Build them on your own machine; the engines
 > read them from their module's `data/` like any other file.
 
+## See it in action
+
+![A terminal recording: word-practice -c card02 -l lists the deck, then -c card02 -w rote draws that card, then the sentence is typed](images/demo.gif)
+
+Eighteen seconds of `word-practice`, start to finish: list the deck, draw one
+word from it, then type that word's example sentence.
+
+The GIF above plays by itself. For the full 1080p version, [download the
+recording](images/demo.mp4) — GitHub opens MP4s in its own player rather than
+inline, which is why the loop is a GIF.
+
 ## Install
 
 ```sh
@@ -170,15 +181,6 @@ flags. That ledger is display only: it never steers the draw.
 order and does not repeat a card until that deck has been seen. Several decks
 may share `flashcards/`; with no flag it picks a deck at random first, then a
 card from it.
-
-### See it in action
-
-[![A terminal recording: word-practice -c card02 -l lists the deck, then -c card02 -w rote draws that card, then the sentence is typed](images/demo-poster.jpg)](images/demo.mp4)
-
-Eighteen seconds of `word-practice`, start to finish: list the deck, draw one
-word from it, then type that word's example sentence. Click the frame to play it
-— the recording is an MP4, which GitHub shows in its own player rather than
-inline in this page.
 
 ### What it looks like
 

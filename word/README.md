@@ -15,10 +15,10 @@ Deck names are just filenames, so name them for what they are: `card01` and
 `card02` are body-text wordlists from books, `gre` is a GRE vocabulary deck.
 `word-practice -l` asks the collection itself what it holds.
 
-[![A terminal recording: list card02, draw the word 'rote', then type its sentence](../images/demo-poster.jpg)](../images/demo.mp4)
+[![A terminal recording: list card02, draw the word 'rote', then type its sentence](../images/demo.gif)](../images/demo.mp4)
 
 Eighteen seconds end to end: list the deck, draw one word, type its example
-sentence. Click the frame for the MP4 — GitHub plays it in its own viewer.
+sentence. The GIF loops on its own; click it for the 1080p MP4.
 
 ![A card in kitty: gunnery, its pronunciation, two senses, five example sentences beside a picture, and the prompt to start typing](../images/word-card.png)
 
