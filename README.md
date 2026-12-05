@@ -172,22 +172,25 @@ card from it.
 
 ### What it looks like
 
-Drawing a topic prints the statement, the instruction and the stance menu:
+Drawing a topic prints the statement, the instruction and the note for the
+loaded stance, then the menu. Here the default stance is `against` and `3` has
+just been chosen:
 
-![A drawn topic: statement, instruction, note, and the stance menu](images/preview.png)
+![A drawn GRE topic: statement, instruction, note, practised count and the stance menu, with 3 chosen](images/gre-draw.png)
 
-Pressing a number previews that stance; Enter starts typing whatever is loaded,
-at the larger typing font:
+Choosing a stance pages that essay so you can read it before typing. The text is
+wrapped at word boundaries first, so nothing is cut mid-word at the window edge:
 
-![The typing screen at 18 pt, with the first words already typed](images/typing.png)
+![The balanced essay paged in the terminal, wrapped whole words per line](images/gre-preview.png)
 
-The full flag list, as `-h` prints it:
+Enter starts typing whatever is loaded, at the larger 18 pt font:
 
-![Output of gre-issue-practice -h](images/help.png)
+![The typing screen at 18 pt, with the first words already typed](images/gre-typing.png)
 
-A `word-practice` card, rendered into kitty as an image — the prompt waits below it:
+A `word-practice` card is different: the deck page is rendered to PNG and drawn
+into kitty, with the prompt waiting below it.
 
-![A word-practice card showing bonesetting, its pronunciation, meaning and five example sentences, with 'Press Enter to start typing' below](images/word-card.png)
+![A word-practice card showing gunnery, its pronunciation, two senses, five example sentences and a picture, with 'Press Enter to start typing' below](images/word-card.png)
 
 ### The interactive menu
 

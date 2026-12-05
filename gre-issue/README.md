@@ -47,6 +47,8 @@ Which essay?  [1] for   [2] against   [3] balanced   Enter: start typing   (load
 >
 ```
 
+![A drawn GRE topic: statement, instruction, note, practised count and the stance menu](../images/gre-draw.png)
+
 | key | what it does |
 |---|---|
 | `1` / `2` / `3` | preview that stance's essay; the choice is remembered |
@@ -58,6 +60,8 @@ it gets there, so no word is split across two lines. `bat` on its own breaks at
 character level, which turns "availability" into "availab" / "ility" at the
 window edge — unreadable, and the reason the wrapping exists. The note under the
 preview heading is wrapped the same way.
+
+![The balanced essay paged in the terminal, one whole word per break](../images/gre-preview.png)
 
 Enter alternates the default stance between for and against, so pressing Enter
 blindly does not keep loading the same pole. Only stances that exist for a topic

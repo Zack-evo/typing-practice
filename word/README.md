@@ -15,7 +15,7 @@ Deck names are just filenames, so name them for what they are: `card01` and
 `card02` are body-text wordlists from books, `gre` is a GRE vocabulary deck.
 `word-practice -l` asks the collection itself what it holds.
 
-![A card in kitty: bonesetting, its pronunciation, meaning and five example sentences, and the prompt to start typing](../images/word-card.png)
+![A card in kitty: gunnery, its pronunciation, two senses, five example sentences beside a picture, and the prompt to start typing](../images/word-card.png)
 
 ## Requirements
 
