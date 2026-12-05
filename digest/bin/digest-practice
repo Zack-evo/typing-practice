@@ -9,6 +9,8 @@ set -euo pipefail
 #   digest-practice -l        list all articles and their flags
 #   digest-practice -h        show help
 #
+# After the draw, [r] reads the article before you type it; Enter starts typing.
+#
 # Rebuild the article database after adding new months of PDFs:
 #   python3 ~/Projects/typing-practice/digest/digest_typing.py build
 
@@ -21,13 +23,64 @@ arg="${1:-}"
 case "$arg" in
   -l|--list|list)  python3 "$py" list; exit 0 ;;
   -h|--help|help)  python3 "$py" help; exit 0 ;;
+  wrap)            python3 "$py" wrap "${2:-}"; exit 0 ;;
   "")              python3 "$py" next ;;
   *)               python3 "$py" next "$arg" ;;
 esac
 
 echo
-printf 'Press Enter to start typing... '
-read -r
+
+# Read first, then type. The text shown is the typing buffer itself, so it is
+# exactly what you are about to type, punctuation folding included.
+cache=$(python3 "$py" cache-path)
+
+show_article() {
+  # The pager breaks at the window edge mid-word ("hummingbir/d"), so the text
+  # is wrapped here first, at word boundaries, and the pager only has to show
+  # lines that already fit. Reading the cache means what you see is exactly
+  # what you are about to type, punctuation folding included.
+  local w tmp
+  w=$(tput cols 2>/dev/null || echo 80)
+  case "$w" in ''|*[!0-9]*) w=80 ;; esac
+  if (( w > 24 )); then
+    w=$(( w - 4 ))        # gutter, and less's own right margin
+  else
+    w=$(( w - 1 ))        # a very narrow pane: keep as much as will fit
+  fi
+  (( w >= 10 )) || w=80
+  tmp=$(mktemp) || return 1
+  if ! python3 "$py" wrap "$w" > "$tmp"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  if [ -t 1 ]; then
+    bat --style=plain --paging=always "$tmp" || cat "$tmp"
+  else
+    cat "$tmp"
+  fi
+  rm -f "$tmp"
+}
+
+while true; do
+  # One line when it fits, two when the pane is narrow (as some aliases open
+  # it), so the hint never wraps mid-word.
+  cols=$(tput cols 2>/dev/null || echo 80)
+  case "$cols" in ''|*[!0-9]*) cols=80 ;; esac
+  if (( cols >= 48 )); then
+    printf '[r] read the article   Enter: start typing   > '
+  else
+    printf '[r] read the article\nEnter: start typing   > '
+  fi
+  read -r choice || exit 0
+  case "$choice" in
+    r|R|read)
+      echo
+      show_article
+      echo
+      ;;
+    "") break ;;
+  esac
+done
 echo
 
 # Enlarge the font for comfortable typing, then restore on exit.
@@ -35,4 +88,4 @@ kitty @ set-font-size 18.0 2>/dev/null || true
 restore_font() { kitty @ set-font-size 0 2>/dev/null || true; }
 trap restore_font EXIT INT TERM
 
-bat "$(python3 "$py" cache-path)" | tt -notheme
+bat "$cache" | tt -notheme

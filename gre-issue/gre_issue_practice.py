@@ -34,6 +34,7 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import unicodedata
 from pathlib import Path
 
 # Paths come from paths.py: databases sit beside the clone, state, caches and
@@ -888,7 +889,12 @@ def cmd_preview(key: str) -> int:
     write_session(s["flag"], avail, stance)
     print(f"--- {stance} ---")
     if e.get("note"):
-        print(f"Note: {e['note']}")
+        # The note is one long line in the database; wrap it here or the
+        # terminal wraps it at the edge mid-word, the same defect the pager
+        # had.
+        width = term_width()
+        for line in wrap_line(" ".join(f"Note: {e['note']}".split()), width):
+            print(line)
     print()
     return 0
 
@@ -1016,6 +1022,90 @@ def take_user_flag(args: list[str]) -> list[str]:
     return rest
 
 
+# --------------------------------------------------------------------------
+# wrapping for the pager
+# --------------------------------------------------------------------------
+
+def char_width(ch: str) -> int:
+    """Terminal columns one character occupies.
+
+    CJK glyphs are double width; textwrap counts them as one, so a mixed line
+    would overflow by one column per wide character.
+    """
+    if unicodedata.combining(ch):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+
+
+def display_width(text: str) -> int:
+    return sum(char_width(ch) for ch in text)
+
+
+def wrap_line(text: str, width: int) -> list[str]:
+    """Break one paragraph at word boundaries to fit `width` columns.
+
+    The essay is handed to the pager already wrapped because `bat` wraps at
+    character level by default. That turns "availability" into "availab" /
+    "ility" at the window edge, which is unreadable. A single token wider than
+    the line (a URL, say) is the one case that still has to be split.
+    """
+    words = text.split()
+    if not words:
+        return []
+    lines: list[str] = []
+    current: list[str] = []
+    used = 0
+    for word in words:
+        w = display_width(word)
+        if current and used + 1 + w > width:
+            lines.append(" ".join(current))
+            current, used = [word], w
+        else:
+            used += (1 + w) if current else w
+            current.append(word)
+    if current:
+        lines.append(" ".join(current))
+
+    out: list[str] = []
+    for line in lines:
+        if display_width(line) <= width:
+            out.append(line)
+            continue
+        buf: list[str] = []
+        used = 0
+        for ch in line:
+            cw = char_width(ch)
+            if buf and used + cw > width:
+                out.append("".join(buf))
+                buf, used = [], 0
+            buf.append(ch)
+            used += cw
+        if buf:
+            out.append("".join(buf))
+    return out
+
+
+def cmd_wrap(width: int | None = None) -> int:
+    """Print the loaded essay wrapped, so the pager never breaks a word.
+
+    Reads the typing buffer rather than the database: what you read is exactly
+    what you are about to type.
+    """
+    p = cache_path()
+    if not p.exists():
+        print("Nothing loaded yet. Draw a topic first.", file=sys.stderr)
+        return 1
+    if not width or width < 10:
+        width = term_width()
+    text = p.read_text(encoding="utf-8")
+    for i, block in enumerate(re.split(r"\n\s*\n", text.strip("\n"))):
+        if i:
+            print()
+        for line in wrap_line(" ".join(block.split()), width):
+            print(line)
+    return 0
+
+
 def main() -> int:
     args = take_user_flag(sys.argv[1:])
     if not args or args[0] in ("-h", "--help", "help"):
@@ -1061,6 +1151,12 @@ def main() -> int:
                         with_prep=("--prep" in args))
     if cmd == "menu":
         return cmd_menu()
+    if cmd == "wrap":
+        try:
+            width = int(args[1]) if len(args) > 1 else None
+        except ValueError:
+            width = None
+        return cmd_wrap(width)
     if cmd in ("cache-path", "paths"):
         # The launcher asks for this instead of hardcoding a directory.
         print(cache_path())

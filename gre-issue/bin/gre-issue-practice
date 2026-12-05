@@ -71,18 +71,36 @@ case "$arg" in
   -c|--check|check) python3 "$py" "${user_args[@]}" check; exit $? ;;
   -s|--stats|stats) python3 "$py" "${user_args[@]}" stats; exit 0 ;;
   -r|--report|report) python3 "$py" "${user_args[@]}" report; exit $? ;;
+  wrap)             python3 "$py" "${user_args[@]}" wrap "${rest[1]:-}"; exit $? ;;
   -h|--help|help)   python3 "$py" "${user_args[@]}" help; exit 0 ;;
   "")               draw_out=$(python3 "$py" "${user_args[@]}" next --menu --prep) || exit $? ;;
   *)                draw_out=$(python3 "$py" "${user_args[@]}" next --menu --prep "$arg") || exit $? ;;
 esac
 
 # Page the preview when we own the terminal; dump it otherwise so piping works.
+# The essay is wrapped here first: bat breaks at character level, so it would
+# cut "availability" into "availab" / "ility" at the window edge.
 show_essay() {
-  if [ -t 1 ]; then
-    bat --style=plain --paging=always "$cache" || cat "$cache"
+  local w cols tmp
+  cols=$(tput cols 2>/dev/null || echo 80)
+  case "$cols" in ''|*[!0-9]*) cols=80 ;; esac
+  if (( cols > 24 )); then
+    w=$(( cols - 4 ))
   else
-    bat --style=plain --paging=never "$cache" || cat "$cache"
+    w=$(( cols - 1 ))
   fi
+  (( w >= 10 )) || w=80
+  tmp=$(mktemp) || return 1
+  if ! python3 "$py" "${user_args[@]}" wrap "$w" > "$tmp"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  if [ -t 1 ]; then
+    bat --style=plain --paging=always "$tmp" || cat "$tmp"
+  else
+    cat "$tmp"
+  fi
+  rm -f "$tmp"
 }
 
 # Comfortable typing font, restored on exit.

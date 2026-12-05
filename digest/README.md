@@ -69,8 +69,21 @@ As the July sun beats down on Taiwan, the heat inevitably pushes us toward...
 
 practised 27 / 134
 
-Press Enter to start typing...
+[r] read the article   Enter: start typing   >
 ```
+
+Press `r` then Enter to read the whole article before typing it, paged with
+`bat`/`less`; leave the pager and the same prompt returns, so you can read it
+again or start. Enter on its own goes straight into typing. The text you read is
+the typing buffer itself, so it is exactly what you are about to type.
+
+The article is wrapped to the terminal width **before** it reaches the pager, so
+no word is split across two lines. Left to itself, `less` breaks at the window
+edge mid-word — the screenshot-worthy `hummingbir` / `d` — which makes the text
+much harder to read. CJK characters are counted as two columns, so a Chinese
+title wraps at the right place rather than one glyph late. The one thing that
+still has to be split is a single token wider than the whole line, such as a
+long URL, because there is no boundary to break at.
 
 Drawing is **uniformly random with repeats possible**. `practised N / M` is
 coverage — how many distinct articles you have typed at least once — not a

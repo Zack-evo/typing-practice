@@ -53,6 +53,12 @@ Which essay?  [1] for   [2] against   [3] balanced   Enter: start typing   (load
 | `Enter` | start typing whatever is loaded |
 | `Ctrl-C` | abandon the draw, nothing is recorded |
 
+The preview is paged with `bat`/`less`, wrapped to the terminal width **before**
+it gets there, so no word is split across two lines. `bat` on its own breaks at
+character level, which turns "availability" into "availab" / "ility" at the
+window edge — unreadable, and the reason the wrapping exists. The note under the
+preview heading is wrapped the same way.
+
 Enter alternates the default stance between for and against, so pressing Enter
 blindly does not keep loading the same pole. Only stances that exist for a topic
 are offered; every one of the 159 topics has both for and against.

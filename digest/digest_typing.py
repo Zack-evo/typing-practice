@@ -17,6 +17,7 @@ import random
 import re
 import subprocess
 import sys
+import unicodedata
 from html import unescape
 from pathlib import Path
 from statistics import median
@@ -510,12 +511,113 @@ def cmd_list() -> int:
     return 0
 
 
+# --------------------------------------------------------------------------
+# wrapping for the pager
+# --------------------------------------------------------------------------
+
+def char_width(ch: str) -> int:
+    """Terminal columns one character occupies.
+
+    CJK glyphs are double width; counting them as one, as textwrap does, makes
+    a Chinese title wrap too late and a mixed line overflow by one column per
+    wide character.
+    """
+    if unicodedata.combining(ch):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+
+
+def display_width(text: str) -> int:
+    return sum(char_width(ch) for ch in text)
+
+
+def wrap_line(text: str, width: int, first_prefix: str = "",
+              rest_prefix: str = "") -> list[str]:
+    """Break one paragraph at word boundaries to fit `width` columns.
+
+    The pager is given already-wrapped lines so it never has to break a word at
+    the window edge; that is what `less` does by default, and "hummingbir/d" is
+    the result. A single token wider than the line (a long URL, say) is the one
+    case that still has to be split, since there is no boundary to break at.
+    """
+    words = text.split()
+    if not words:
+        return []
+    lines: list[str] = []
+    prefix = first_prefix
+    current: list[str] = []
+    used = display_width(prefix)
+    for word in words:
+        w = display_width(word)
+        if current and used + 1 + w > width:
+            lines.append(prefix + " ".join(current))
+            prefix = rest_prefix
+            current, used = [word], display_width(prefix) + w
+        else:
+            if current:
+                used += 1 + w
+            else:
+                used += w
+            current.append(word)
+    if current:
+        lines.append(prefix + " ".join(current))
+
+    out: list[str] = []
+    for line in lines:
+        if display_width(line) <= width:
+            out.append(line)
+            continue
+        buf: list[str] = []
+        used = 0
+        for ch in line:
+            cw = char_width(ch)
+            if buf and used + cw > width:
+                out.append("".join(buf))
+                buf, used = [], 0
+            buf.append(ch)
+            used += cw
+        if buf:
+            out.append("".join(buf))
+    return out
+
+
+def cmd_wrap(width: int | None = None) -> int:
+    """Print the typing buffer wrapped, so the pager never breaks a word.
+
+    Reads the cache rather than the database: what you read is then exactly
+    what you are about to type, punctuation folding included.
+    """
+    if not CACHE_PATH.exists():
+        print("Nothing drawn yet. Draw an article first.", file=sys.stderr)
+        return 1
+    if not width or width < 10:
+        width = 80
+    text = CACHE_PATH.read_text(encoding="utf-8")
+    blocks = re.split(r"\n\s*\n", text.strip("\n"))
+    for i, block in enumerate(blocks):
+        if i:
+            print()
+        paragraph = " ".join(block.split())
+        for line in wrap_line(paragraph, width):
+            print(line)
+    return 0
+
+
 HELP = """English Digest typing practice.
 
 Usage:
   digest-practice [FLAG]   draw and type an article (random if FLAG is omitted)
   digest-practice -l       list every article with its flag
   digest-practice -h       show this help
+
+After the draw, [r] reads the article before you type it; Enter starts typing.
+
+Engine subcommands (the launcher calls these):
+  next [FLAG]     draw an article and write the typing buffer
+  wrap WIDTH      print the buffer wrapped to WIDTH columns
+  cache-path      where the typing buffer lives
+  build           rebuild the database from your PDFs
+  list            every article with its flag
 
 Flag format (from the PDF filename):
   YYMM + "u" + unit        single unit     e.g. 2604u07
@@ -544,6 +646,12 @@ def main() -> int:
         return cmd_list()
     if cmd == "next":
         return cmd_next(args[1] if len(args) > 1 else None)
+    if cmd == "wrap":
+        try:
+            width = int(args[1]) if len(args) > 1 else None
+        except ValueError:
+            width = None
+        return cmd_wrap(width)
     if cmd in ("cache-path", "paths"):
         # The launcher asks for this instead of hardcoding a directory, so a
         # clone in any location works.

@@ -295,8 +295,9 @@ GRE_RAW=1 gre-issue-practice 116
 - `digest_typing.py` and `eslpod_typing.py` scrape text with regular
   expressions tuned to the current PDF layout. A change in the publishers'
   formatting can silently drop articles; `build` reports how many it skipped.
-- `digest-practice` and `eslpod-practice` do not pass a width to `tt`, so their
-  typing line length follows `tt`'s default rather than the terminal. The GRE
-  launcher computes one from `tput cols`; the other two should do the same.
+- `digest-practice` and `eslpod-practice` do not pass a width to `tt`, unlike
+  the GRE and word launchers. `tt` does follow `COLUMNS` — measured at 20, 40
+  and 78 text columns for 30-, 50- and 90-column panes — and it wraps at word
+  boundaries, so this is a cosmetic inconsistency rather than a bug.
 - `eslpod-practice` has no list flag, unlike the other three. With 1,077
   episodes a list is not something you scan, but the asymmetry is real.
