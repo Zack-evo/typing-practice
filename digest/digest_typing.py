@@ -33,6 +33,11 @@ DB_PATH = DATA_DIR / "english_digest_articles.jsonl"
 STATE_PATH = paths.ensure(paths.state_dir(APP) / ".digest_typing_state.json")
 CACHE_PATH = paths.ensure(paths.cache_dir(APP) / "typetest.txt")
 
+# Left padding for the paged view: `less` puts text hard against the window
+# edge, which reads cramped. Two columns is enough to look deliberate without
+# wasting a narrow pane.
+PAD = "  "
+
 # --- regexes tuned to the study-guide layout ---------------------------------
 
 ARTICLE_START_RE = re.compile(r"^\s*2\s+The article\b\s*$")
@@ -586,20 +591,26 @@ def cmd_wrap(width: int | None = None) -> int:
 
     Reads the cache rather than the database: what you read is then exactly
     what you are about to type, punctuation folding included.
+
+    Lines are indented by PAD on the left. `less` starts text hard against the
+    window edge, which looks cramped on a wide pane; the width passed in is the
+    full budget, so the text is wrapped to width - PAD and the padding fits
+    inside it rather than pushing the right margin off the screen.
     """
     if not CACHE_PATH.exists():
         print("Nothing drawn yet. Draw an article first.", file=sys.stderr)
         return 1
     if not width or width < 10:
         width = 80
+    inner = max(10, width - len(PAD))
     text = CACHE_PATH.read_text(encoding="utf-8")
     blocks = re.split(r"\n\s*\n", text.strip("\n"))
     for i, block in enumerate(blocks):
         if i:
             print()
         paragraph = " ".join(block.split())
-        for line in wrap_line(paragraph, width):
-            print(line)
+        for line in wrap_line(paragraph, inner):
+            print(PAD + line)
     return 0
 
 

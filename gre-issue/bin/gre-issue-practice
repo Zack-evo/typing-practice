@@ -85,7 +85,9 @@ show_essay() {
   cols=$(tput cols 2>/dev/null || echo 80)
   case "$cols" in ''|*[!0-9]*) cols=80 ;; esac
   if (( cols > 24 )); then
-    w=$(( cols - 4 ))
+    # The wrapper indents by 2, so a budget of cols-2 leaves the same 2 columns
+    # free on the right: even margins on both sides.
+    w=$(( cols - 2 ))
   else
     w=$(( cols - 1 ))
   fi

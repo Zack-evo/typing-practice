@@ -58,8 +58,10 @@ Which essay?  [1] for   [2] against   [3] balanced   Enter: start typing   (load
 The preview is paged with `bat`/`less`, wrapped to the terminal width **before**
 it gets there, so no word is split across two lines. `bat` on its own breaks at
 character level, which turns "availability" into "availab" / "ility" at the
-window edge — unreadable, and the reason the wrapping exists. The note under the
-preview heading is wrapped the same way.
+window edge — unreadable, and the reason the wrapping exists. Lines carry a
+two-column left indent and the same margin on the right, since `less` otherwise
+starts text hard against the window edge. The note under the preview heading is
+wrapped and indented the same way, so the two line up.
 
 ![The balanced essay paged in the terminal, one whole word per break](../images/gre-preview.png)
 

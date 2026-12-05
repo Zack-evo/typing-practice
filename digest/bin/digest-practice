@@ -43,7 +43,8 @@ show_article() {
   w=$(tput cols 2>/dev/null || echo 80)
   case "$w" in ''|*[!0-9]*) w=80 ;; esac
   if (( w > 24 )); then
-    w=$(( w - 4 ))        # gutter, and less's own right margin
+    # The wrapper indents by 2, so cols-2 leaves the same 2 free on the right.
+    w=$(( w - 2 ))
   else
     w=$(( w - 1 ))        # a very narrow pane: keep as much as will fit
   fi

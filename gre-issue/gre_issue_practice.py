@@ -48,6 +48,11 @@ ESSAYS_PATH = DATA_DIR / "gre_issue_essays.jsonl"
 PDF_PATH = paths.optional_file("GRE_PDF", "GRE_PDF", DATA_DIR / "issue-pool.pdf")
 CACHE_PATH = paths.ensure(paths.cache_dir(APP) / "typetest_gre.txt")
 
+# Left padding for the paged view: `less` puts text hard against the window
+# edge, which reads cramped. Two columns is enough to look deliberate without
+# wasting a narrow pane.
+PAD = "  "
+
 # Per-user state lives beside the shared data; the report lives with the GRE
 # material so it is easy to find next to the pool itself.
 STATE_DIR = paths.ensure_dir(paths.state_dir(APP))
@@ -891,10 +896,14 @@ def cmd_preview(key: str) -> int:
     if e.get("note"):
         # The note is one long line in the database; wrap it here or the
         # terminal wraps it at the edge mid-word, the same defect the pager
-        # had.
-        width = term_width()
+        # had. It sits directly above the paged essay, so it carries the same
+        # left padding to line up with it.
+        # Budget: the launcher wraps the paged essay to COLUMNS - 2, so the
+        # note uses the same figure or it would run wider than the text under
+        # it by a few columns.
+        width = max(10, term_width() - 2 - len(PAD))
         for line in wrap_line(" ".join(f"Note: {e['note']}".split()), width):
-            print(line)
+            print(PAD + line)
     print()
     return 0
 
@@ -1090,6 +1099,11 @@ def cmd_wrap(width: int | None = None) -> int:
 
     Reads the typing buffer rather than the database: what you read is exactly
     what you are about to type.
+
+    Lines are indented by PAD on the left. `less` starts text hard against the
+    window edge, which looks cramped on a wide pane; the width passed in is the
+    full budget, so the text is wrapped to width - PAD and the padding fits
+    inside it rather than pushing the right margin off the screen.
     """
     p = cache_path()
     if not p.exists():
@@ -1097,12 +1111,13 @@ def cmd_wrap(width: int | None = None) -> int:
         return 1
     if not width or width < 10:
         width = term_width()
+    inner = max(10, width - len(PAD))
     text = p.read_text(encoding="utf-8")
     for i, block in enumerate(re.split(r"\n\s*\n", text.strip("\n"))):
         if i:
             print()
-        for line in wrap_line(" ".join(block.split()), width):
-            print(line)
+        for line in wrap_line(" ".join(block.split()), inner):
+            print(PAD + line)
     return 0
 
 

@@ -80,7 +80,9 @@ the typing buffer itself, so it is exactly what you are about to type.
 The article is wrapped to the terminal width **before** it reaches the pager, so
 no word is split across two lines. Left to itself, `less` breaks at the window
 edge mid-word — the screenshot-worthy `hummingbir` / `d` — which makes the text
-much harder to read. CJK characters are counted as two columns, so a Chinese
+much harder to read. Lines carry a two-column left indent and the same margin on
+the right, because `less` otherwise starts text hard against the window edge.
+CJK characters are counted as two columns, so a Chinese
 title wraps at the right place rather than one glyph late. The one thing that
 still has to be split is a single token wider than the whole line, such as a
 long URL, because there is no boundary to break at.
